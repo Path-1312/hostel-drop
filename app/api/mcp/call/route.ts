@@ -17,6 +17,7 @@ const READ_ONLY = new Set([
   "get_food_cart",
   "fetch_food_coupons",
   "get_food_orders",
+  "get_payment_options",
 ]);
 
 export async function POST(req: Request) {

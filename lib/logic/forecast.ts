@@ -35,7 +35,8 @@ export function expectedOrders(input: ForecastInput): Forecast {
   const menuFactor = clampMenuFactor(input.menuFactor);
   const ratingLift = 1 + 0.35 * (3 - input.avgRating); // worse rating -> more orders
   const expected = input.residents * BASE_RATE[input.meal] * ratingLift * menuFactor;
-  const rounded = Math.round(expected);
+  // round up: plan for the whole order (25.5 expected -> ~26)
+  const rounded = Math.ceil(expected);
   return {
     expected,
     rounded,

@@ -25,7 +25,7 @@ const RETRY_MAP: Record<string, string> = {
   "schezwan noodles": "fried rice",
 };
 const STOP =
-  /\b(i|im|i'm|want|wanna|need|get|me|some|something|a|an|the|for|to|in|on|at|my|drop|slot|dinner|lunch|tonight|please|pls|order|under|below|within|upto|up|less|than|rs|inr|veg|vegetarian|only|and|with|of|budget|tak|bhai|yaar|kuch|chahiye|\d+:\d+|pm|am|\d+)\b/gi;
+  /\b(i|im|i'm|want|wanna|need|get|me|some|something|a|an|the|for|to|in|on|at|my|drop|slot|dinner|lunch|tonight|please|pls|order|under|below|within|upto|up|less|than|rs|inr|veg|vegetarian|only|and|with|of|budget|tak|roommate|roomie|friend|two|bhai|yaar|kuch|chahiye|\d+:\d+|pm|am|\d+)\b/gi;
 
 export function parseRequest(text: string) {
   const t = text.toLowerCase();
@@ -39,8 +39,10 @@ export function parseRequest(text: string) {
     query = t.replace(/₹/g, " ").replace(STOP, " ").replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
   }
   if (!query) query = "thali";
-  const qty = /\b(for two|x2|2 plates|two plates)\b/.test(t) ? 2 : 1;
-  return { query, maxPrice, vegOnly, qty };
+  const forTwo = /\b(for two|for 2|x2|2 plates|two plates|me and my \w+|with my \w+)\b/.test(t);
+  const qty = forTwo ? 2 : 1;
+  // "under 300 for me and my roommate" is a total: search at Rs 150 per dish
+  return { query, maxPrice: maxPrice && forTwo ? Math.floor(maxPrice / 2) : maxPrice, vegOnly, qty };
 }
 
 export class OfflineProvider implements LlmProvider {
@@ -129,8 +131,19 @@ export class OfflineProvider implements LlmProvider {
           );
         }
         this.phase = "shown";
+        const top = good.slice(0, 3);
         return this.call("show_options", {
-          optionIds: good.slice(0, 3).map((c: any) => c.optionId),
+          optionIds: top.map((c: any) => c.optionId),
+          why: top.map((c: any) =>
+            [
+              this.req.maxPrice && c.price != null ? `Rs ${this.req.maxPrice - c.price} under budget` : null,
+              c.bestseller ? "bestseller" : null,
+              c.rating ? `rated ${c.rating}` : null,
+              this.req.qty === 2 ? "x2 for you both" : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+          ),
           note: `${good.length} option${good.length > 1 ? "s" : ""} that make the drop${this.req.maxPrice ? `, all under Rs ${this.req.maxPrice}` : ""}`,
         });
       }
@@ -153,7 +166,9 @@ export class OfflineProvider implements LlmProvider {
         const add = this.lastResults.add_to_drop ?? {};
         const c = this.lastResults.find_and_apply_best_coupon ?? {};
         const saving = c.applied && c.discount > 0 ? ` Coupon ${c.applied} saved Rs ${c.discount}.` : "";
-        return this.say(`Done: ${add.added ?? "added"} is in your ${add.drop?.label ?? ""} drop.${saving}`.replace(/\s+/g, " "));
+        return this.say(
+          `Done: ${add.added ?? "added"} is in your ${add.drop?.label ?? ""} drop.${saving} Tap Review & join when you're ready.`.replace(/\s+/g, " "),
+        );
       }
 
       case "simple": {

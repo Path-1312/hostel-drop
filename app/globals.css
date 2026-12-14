@@ -113,3 +113,66 @@ pre.json {
   .trace-toggle, .trace-close, .trace-backdrop { display: none; }
   .phone { margin-left: max(16px, calc(50% - 195px)); }
 }
+
+/* ---------- Step 3: demo bar, home, checkout, status ---------- */
+.demobar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #1b1e24; color: #fff; font-size: 12px; }
+.demobar-time { flex: 1; font-variant-numeric: tabular-nums; }
+.demobar-btn { appearance: none; border: 1px solid #3a3f4a; background: #2a2e37; color: #fff; border-radius: 8px; padding: 3px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+.demobar-btn.warn { background: var(--red); border-color: var(--red); }
+
+.tiny { font-size: 11px; }
+.nowrap { white-space: nowrap; }
+.big-num { font-size: 20px; }
+hr { border: 0; border-top: 1px dashed var(--line); margin: 10px 0 6px; }
+a { color: var(--orange); text-decoration: none; }
+a.card { color: inherit; }
+
+.stars { display: flex; gap: 2px; }
+.star { appearance: none; background: none; border: 0; padding: 0 2px; line-height: 1; color: #d4d5da; cursor: pointer; }
+.star.on { color: var(--orange); }
+.star:disabled { cursor: default; }
+
+.banner { display: flex; gap: 10px; align-items: flex-start; background: linear-gradient(90deg, #fc8019, #ff9f43); color: #fff; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; animation: drop-in .35s ease; cursor: pointer; }
+.banner.success { background: linear-gradient(90deg, #1ba672, #2bc48a); }
+.banner.push { position: sticky; top: 34px; z-index: 15; background: #1b1e24; }
+@keyframes drop-in { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.order-link { display: flex; justify-content: space-between; align-items: center; border-color: var(--green); background: var(--green-soft); }
+.otp-mini { font-size: 18px; letter-spacing: 2px; }
+.slot-card { border: 1.5px solid var(--orange); }
+.buddy-cta { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.buddy-cta .btn { white-space: nowrap; }
+.picks { list-style: none; margin: 8px 0 0; padding: 0; }
+.picks li a { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--ink); font-size: 13px; }
+.picks li:last-child a { border-bottom: 0; }
+.slot-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.slot-list li { padding: 5px 0; }
+
+.meter.pulse .meter-fill { animation: fill-pulse 1s ease 2; }
+.meter-fill.full { background: var(--green); }
+@keyframes fill-pulse { 50% { filter: brightness(1.3); transform: scaleY(1.3); } }
+
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.compare .col { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.compare .col.drop { border: 2px solid var(--green); background: var(--green-soft); }
+.compare .total { font-size: 20px; font-weight: 800; }
+.save-line { text-align: center; font-size: 14px; color: var(--green); margin: -2px 0 0; }
+.join-btn { width: 100%; padding: 14px; font-size: 16px; }
+.join-cta { display: block; text-align: center; margin-top: 10px; }
+.why { color: var(--green); margin-top: 2px; }
+
+.status-line { margin-top: 10px; padding: 10px; background: var(--orange-soft); border-radius: 10px; font-weight: 600; font-size: 14px; }
+.timeline { list-style: none; margin: 8px 0 0; padding: 0; position: relative; }
+.timeline li { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--muted); }
+.timeline li.done { color: var(--ink); }
+.timeline .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #c8c9cf; background: #fff; }
+.timeline li.done .dot { background: var(--green); border-color: var(--green); }
+.otp-card { text-align: center; border: 2px dashed var(--orange); }
+.otp { font-size: 44px; font-weight: 800; letter-spacing: 10px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.saved .big { font-size: 22px; font-weight: 800; color: var(--green); margin: 2px 0; }
+
+/* MCP trace side panel on non-chat screens (laptop width only) */
+.trace-panel.dock { display: none; }
+@media (min-width: 1000px) {
+  .trace-panel.dock { display: block; }
+}

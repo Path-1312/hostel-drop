@@ -20,17 +20,21 @@ process.env.ALLOW_REAL_ORDER = "0";
 // Restaurant searches (cuisines / meal types for the Drop Menu)
 const RESTAURANT_QUERIES = ["thali", "biryani", "north indian", "south indian", "healthy", "rolls"];
 // Dish searches used by the three tested Drop Buddy prompts and the S2 suggestions
+// Covers the S2 picks, the 3 filmed prompts and the offline planner's retry words.
 const DISH_QUERIES = [
   "paneer roll",
   "chicken biryani",
   "masala dosa",
   "chilli paneer",
-  "chicken bowl",
-  "schezwan noodles",
+  "schezwan",
+  "khichdi",
+  "dal rice",
+  "biryani",
   "veg thali",
   "salad",
-  "khichdi",
+  "bowl",
 ];
+const VEG_QUERIES = ["khichdi", "dal rice"]; // "something light and veg"
 const SLOT_MAX_MIN = 45;
 const AUDIT_MAX_MIN = 40; // slide 1: "restaurants with real meals deliver to us in <=40 min"
 
@@ -46,6 +50,7 @@ function log(ok: boolean, label: string, extra = "") {
 
 async function main() {
   const { listTools, callTool } = await import("../lib/swiggy/mcp");
+  const { searchSlotDishes } = await import("../lib/agent/dishes");
   const { config } = await import("../lib/config");
   console.log(`Recording from ${config.mcpBase}/food into ${config.fixturesDir}\n`);
 
@@ -85,9 +90,18 @@ async function main() {
     await sleep(400);
   }
 
-  for (const query of DISH_QUERIES) {
-    const r = await callTool("search_menu", { query, addressId });
-    log(r.ok, `search_menu "${query}"`, r.error ?? `${r.data?.items?.length ?? 0} items`);
+  // same search Drop Buddy runs: search_menu + search_restaurants ETA lookups (all recorded)
+  const dishRuns = [
+    ...DISH_QUERIES.map((query) => ({ query, vegOnly: false })),
+    ...VEG_QUERIES.map((query) => ({ query, vegOnly: true })),
+  ];
+  for (const { query, vegOnly } of dishRuns) {
+    const r = await searchSlotDishes({ addressId, query, vegOnly, maxEtaMinutes: SLOT_MAX_MIN });
+    log(
+      r.ok,
+      `dishes "${query}"${vegOnly ? " (veg)" : ""}`,
+      r.ok ? `${r.found} items, ${r.dishes.filter((d) => d.slotEligible).length} make the slot` : r.error,
+    );
     await sleep(400);
   }
 
@@ -106,6 +120,8 @@ async function main() {
 
   const cart = await callTool("get_food_cart", { addressId });
   log(cart.ok, "get_food_cart", cart.error ?? `${cart.data?.data?.item_count ?? 0} items in cart`);
+  const pay = await callTool("get_payment_options", { addressId });
+  log(pay.ok, "get_payment_options", pay.error ?? "recorded (shown only on S4)");
 
   const summary = {
     recordedAt: new Date().toISOString(),

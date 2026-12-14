@@ -122,7 +122,8 @@ test("Claude adapter: tool_use / tool_result loop end to end", async () => {
   const reqs = llm.requests.filter((q) => q.path === "/v1/messages");
   assert.equal(reqs[0].headers["x-api-key"], "test-key");
   assert.ok(reqs[0].body.tools.find((t: any) => t.name === "find_dishes").input_schema);
-  assert.match(reqs[0].body.system, /Hostel B, 8:45 PM/);
+  assert.match(reqs[0].body.system, /8:45 PM for Hostel A & Hostel B/);
+  assert.match(reqs[0].body.system, /students in Hostel B/);
   const withResult = reqs.find((q) => Array.isArray(q.body.messages.at(-1).content));
   const block = withResult.body.messages.at(-1).content[0];
   assert.equal(block.type, "tool_result");
@@ -151,9 +152,9 @@ test("OpenAI-compatible adapter (GPT / Gemini): tool_calls loop end to end", asy
 });
 
 test("DEMO_MODE: replays recorded Swiggy data, simulated cart, recorded coupon, zero network", async () => {
-  const { etaCache } = await import("../lib/agent/session");
+  const { resetEtaCache } = await import("../lib/agent/dishes");
   const { resetDemoCart } = await import("../lib/swiggy/demoCart");
-  etaCache.clear();
+  resetEtaCache();
   resetDemoCart();
   process.env.DEMO_MODE = "1";
   process.env.RECORD_FIXTURES = "0";
@@ -177,10 +178,55 @@ test("DEMO_MODE: replays recorded Swiggy data, simulated cart, recorded coupon, 
   process.env.DEMO_MODE = "0";
 });
 
-test("seeded 8:45 slot: 9 orders, Rs 15 fee, 6 more = free", async () => {
-  const { getSlot, slotSnapshot } = await import("../lib/slots");
-  const s = slotSnapshot(getSlot());
-  assert.equal(s.ordersInSlot, 9);
-  assert.equal(s.fee, 15);
-  assert.equal(s.toFree, 6);
+test("S2 picks: one addable, slot-eligible dish per search", async () => {
+  const { etaCache } = await import("../lib/agent/dishes");
+  etaCache.clear();
+  const { slotPicks } = await import("../lib/picks");
+  const r = await slotPicks("dinner-2045");
+  assert.equal(r.error, undefined);
+  assert.deepEqual(r.picks.map((p) => p.name), ["Test Chilli Paneer", "Test Roll", "Test Chilli Chicken"]);
+  assert.ok(r.picks.every((p) => p.slotEligible && !p.needsCustomisation));
+});
+
+test("brief prompt: biryani for me and my roommate under 300 -> Rs 150 per dish, quantity 2", async () => {
+  const { parseRequest } = await import("../lib/llm/offline");
+  assert.deepEqual(parseRequest("biryani for me and my roommate under 300"), { query: "biryani", maxPrice: 150, vegOnly: false, qty: 2 });
+  assert.deepEqual(parseRequest("spicy, under 150, for the 8:45 drop"), { query: "chilli paneer", maxPrice: 150, vegOnly: false, qty: 1 });
+  assert.deepEqual(parseRequest("something light and veg, under 120"), { query: "khichdi", maxPrice: 120, vegOnly: true, qty: 1 });
+
+  swiggy.state.cart = { restaurantId: null, lines: new Map(), coupon: null };
+  const r1 = await ask("roomie", "biryani for me and my roommate under 300");
+  assert.ok(r1.options.every((o: any) => o.price <= 150));
+  const pick = r1.options[0];
+  await ask("roomie", `Add ${pick.name} (${pick.optionId}) to my drop`);
+  assert.equal(swiggy.state.updateCalls.at(-1).cartItems[0].quantity, 2);
+});
+
+test("join: reads the real cart, saves a dry-run order with OTP, then the cart is flushed", async () => {
+  const { readCart } = await import("../lib/agent/coupons");
+  const { joinSlot, orderView, slotView } = await import("../lib/store");
+  const { callTool } = await import("../lib/swiggy/mcp");
+  const cart = await readCart("addr_hostelB");
+  assert.ok(cart && cart.items.length > 0);
+  const before = slotView("dinner-2045").ordersInSlot;
+  const order = joinSlot("dinner-2045", cart!);
+  assert.equal(order.mcp.dryRun, true);
+  assert.match(order.otp, /^\d{4}$/);
+  assert.equal(order.aloneDeliveryFee, 38);
+  assert.equal(slotView("dinner-2045").ordersInSlot, before + 1);
+  await callTool("flush_food_cart", { addressId: "addr_hostelB" });
+  assert.equal(swiggy.state.cart.lines.size, 0);
+  assert.equal(swiggy.state.calls.some((c) => c.tool === "place_food_order"), false);
+  assert.ok(orderView(order.id));
+});
+
+test("parallel searches look up each restaurant's delivery time once", async () => {
+  const { resetEtaCache } = await import("../lib/agent/dishes");
+  const { clearPicks, slotPicks } = await import("../lib/picks");
+  resetEtaCache();
+  clearPicks();
+  const n = swiggy.state.calls.length;
+  await slotPicks("dinner-2045");
+  const lookups = swiggy.state.calls.slice(n).filter((c) => c.tool === "search_restaurants");
+  assert.ok(lookups.length <= 3, `expected <= 3 lookups (3 restaurants), got ${lookups.length}`);
 });

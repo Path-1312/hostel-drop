@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import FeeMeter from "@/components/FeeMeter";
 import TracePanel, { type TraceRow } from "@/components/TracePanel";
-import type { SlotSnapshot } from "@/lib/slots";
+import type { SlotView } from "@/lib/store";
+import { usePoll, readQuery } from "@/components/usePoll";
 import type { DishOption } from "@/lib/agent/session";
 import type { CartView } from "@/lib/swiggy/normalize";
 import type { StreamEvent } from "@/lib/agent/run";
@@ -14,11 +15,11 @@ type Msg =
   | { role: "options"; options: DishOption[]; note?: string }
   | { role: "error"; text: string; needsLogin?: boolean };
 
-// The three prompts the team tests and films (brief S3)
+// The three prompts the team tests and films (brief section 7)
 const SUGGESTIONS = [
-  "Something spicy under ₹150 for the 8:45 drop",
-  "Light veg dinner under ₹120",
-  "Chicken biryani, budget ₹250",
+  "spicy, under 150, for the 8:45 drop",
+  "something light and veg, under 120",
+  "biryani for me and my roommate under 300",
 ];
 
 function newId() {
@@ -31,8 +32,10 @@ function newId() {
 
 export default function BuddyPage() {
   const [sessionId, setSessionId] = useState("");
-  const [slot, setSlot] = useState<SlotSnapshot | null>(null);
-  const [demoMode, setDemoMode] = useState(false);
+  const { data: slotData } = usePoll<{ slot: SlotView | null; demoMode: boolean }>("/api/slots", 2000);
+  const slot = slotData?.slot ?? null;
+  const demoMode = !!slotData?.demoMode;
+  const [autoAsk, setAutoAsk] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: "buddy", text: "Hey! Mess menu not working out? Tell me what you feel like and your budget. I'll only show food that makes the Hostel B drop." },
   ]);
@@ -47,13 +50,21 @@ export default function BuddyPage() {
 
   useEffect(() => {
     setSessionId(newId());
-    fetch("/api/slots")
-      .then((r) => r.json())
-      .then((j) => {
-        setSlot(j.slots.find((s: SlotSnapshot) => s.id === "hb-dinner-2045") ?? j.slots[0]);
-        setDemoMode(j.demoMode);
-      });
+    const q = readQuery("q");
+    if (q) {
+      setAutoAsk(q);
+      window.history.replaceState(null, "", "/buddy");
+    }
   }, []);
+
+  // a pick tapped on Home arrives as ?q=... and is asked straight away
+  useEffect(() => {
+    if (autoAsk && sessionId) {
+      setAutoAsk(null);
+      send(autoAsk);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAsk, sessionId]);
 
   useEffect(() => {
     if (!showTrace) return;
@@ -138,15 +149,18 @@ export default function BuddyPage() {
   }
 
   const addOption = (o: DishOption) => send(`Add ${o.name} from ${o.restaurantName} (${o.optionId}) to my ${slot?.label ?? ""} drop`);
-  const dropFee = slot?.fee ?? null;
+  const dropFee = slot?.feeIfYouJoin ?? null;
 
   return (
     <>
       <main className="page buddy">
         <header className="row between">
           <div>
+            <a href="/" className="small">‹ Home</a>
             <h1>Drop Buddy</h1>
-            <p className="muted small">Hostel B · {slot?.label ?? "8:45 PM"} drop · orders close {slot?.cutoffLabel ?? "8:15 PM"}</p>
+            <p className="muted small">
+              {slot ? `${slot.label} drop · closes ${slot.cutoffLabel} · ${slot.minutesToCutoff} min left` : "No drop open right now"}
+            </p>
           </div>
           <div className="row" style={{ gap: 6 }}>
             {demoMode && <span className="pill fix">DEMO</span>}
@@ -181,6 +195,7 @@ export default function BuddyPage() {
                           <span className={`veg-dot ${o.isVeg === false ? "nonveg" : ""}`} /> {o.name}
                         </p>
                         <p className="muted small">{o.restaurantName}{o.rating ? ` · ★ ${o.rating}` : ""}</p>
+                        {o.why && <p className="why small">{o.why}</p>}
                       </div>
                       <b>{o.price != null ? `Rs ${o.price}` : "—"}</b>
                     </div>
@@ -227,7 +242,11 @@ export default function BuddyPage() {
                 <p className="muted">delivery · simulated</p>
               </div>
             </div>
-            <p className="muted small" style={{ marginTop: 6 }}>Checkout and OTP come in Step 3.</p>
+            {slot && (
+              <a className="btn join-cta" href={`/checkout?slot=${slot.id}`}>
+                Review &amp; join the {slot.label} drop ›
+              </a>
+            )}
           </section>
         )}
 

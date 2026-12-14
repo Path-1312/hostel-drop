@@ -1,24 +1,21 @@
 /** Per-chat state for Drop Buddy (in memory; single-user localhost prototype). */
-import type { MenuItem, CartView } from "../swiggy/normalize";
+import type { CartView } from "../swiggy/normalize";
 import type { LlmProvider } from "../llm/types";
-import { DEFAULT_SLOT_ID } from "../slots";
+import type { SlotDish } from "./dishes";
+import { DEFAULT_SLOT_ID, nextOpenSlot, profile } from "../store";
 
-export interface DishOption extends MenuItem {
+export interface DishOption extends SlotDish {
   optionId: string; // short id the model and the UI use, e.g. "o3"
-  etaMinutes: number | null;
-  slotEligible: boolean | null; // null = ETA unknown
+  why?: string; // one line on why it fits, shown on the card
 }
 
 export interface BuddySession {
   id: string;
   slotId: string;
-  addressId: string | null;
   provider: LlmProvider;
   options: Map<string, DishOption>;
   nextOptionNo: number;
   lastCart: CartView | null;
-  /** set when the user agreed to replace a cart from another restaurant */
-  allowCartReplace: boolean;
   createdAt: number;
 }
 
@@ -30,13 +27,11 @@ export function getSession(id: string, makeProvider: () => LlmProvider): BuddySe
   if (!s) {
     s = {
       id,
-      slotId: DEFAULT_SLOT_ID,
-      addressId: process.env.HOSTEL_ADDRESS_ID || null,
+      slotId: nextOpenSlot(profile().hostelId)?.id ?? DEFAULT_SLOT_ID,
       provider: makeProvider(),
       options: new Map(),
       nextOptionNo: 1,
       lastCart: null,
-      allowCartReplace: false,
       createdAt: Date.now(),
     };
     sessions().set(id, s);
@@ -48,10 +43,6 @@ export function dropSession(id: string) {
   sessions().delete(id);
 }
 
-/** Restaurant ETA cache, shared across chats: restaurantId -> minutes (per address). */
-const etaCache = ((globalThis as any).__hdEta ??= new Map<string, number | null>()) as Map<
-  string,
-  number | null
->;
-export const etaKey = (addressId: string, restaurantId: string) => `${addressId}:${restaurantId}`;
-export { etaCache };
+export function dropAllSessions() {
+  sessions().clear();
+}

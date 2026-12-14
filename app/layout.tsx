@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import DemoBar from "@/components/DemoBar";
 
 export const metadata: Metadata = {
   title: "Hostel Drop",
@@ -17,7 +18,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <div className="phone">{children}</div>
+        <div className="phone">
+          <DemoBar />
+          {children}
+        </div>
       </body>
     </html>
   );
