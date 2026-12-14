@@ -110,6 +110,7 @@ export default function DevPage() {
     <main className="page">
       <div className="row between">
         <h1>Hostel Drop · MCP setup</h1>
+        <a className="small" href="/buddy">Drop Buddy →</a>
         {status?.demoMode && <span className="pill fix">DEMO MODE</span>}
       </div>
       <p className="muted">

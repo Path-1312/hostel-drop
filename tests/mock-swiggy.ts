@@ -7,7 +7,41 @@
 import http from "node:http";
 import crypto from "node:crypto";
 
+export const RESTAURANTS = [
+  { id: "r1", name: "Test Kitchen A", cuisines: ["North Indian"], deliveryTimeMinutes: 32 },
+  { id: "r2", name: "Test Kitchen B", cuisines: ["Biryani"], deliveryTimeMinutes: 52 },
+  { id: "r3", name: "Test Kitchen C", cuisines: ["Chinese"], deliveryTimeMinutes: 38 },
+];
+const rName = (id: string) => RESTAURANTS.find((r) => r.id === id)!.name;
+export const MENU = [
+  { menu_item_id: "m1", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Roll", price: 129, isVeg: true, inStock: true, rating: 4.1, hasVariants: false },
+  { menu_item_id: "m2", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Chilli Paneer", price: 149, isVeg: true, inStock: true, rating: 4.4, hasVariants: false },
+  { menu_item_id: "m3", restaurant_id: "r2", restaurant_name: rName("r2"), name: "Test Far Away Wrap", price: 139, isVeg: true, inStock: true, rating: 4.8, hasVariants: false },
+  { menu_item_id: "m4", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Chilli Chicken", price: 189, isVeg: false, inStock: true, rating: 4.0, hasVariants: false },
+  { menu_item_id: "m5", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Combo", price: 119, isVeg: true, inStock: true, rating: 4.9, hasVariants: true, variantsV2: [{ group_id: "g1" }] },
+  { menu_item_id: "m6", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Sold Out", price: 99, isVeg: true, inStock: false, rating: 5, hasVariants: false },
+];
+
+function cartData(state: MockState) {
+  const items = [...state.cart.lines.entries()].map(([id, quantity]) => {
+    const m = MENU.find((x) => x.menu_item_id === id)!;
+    return { menu_item_id: id, name: m.name, quantity, is_veg: m.isVeg, final_price: m.price * quantity, in_stock: true };
+  });
+  const itemTotal = items.reduce((a, i) => a + i.final_price, 0);
+  const discount = state.cart.coupon?.discount ?? 0;
+  return {
+    cart_id: items.length ? "cart_1" : null,
+    restaurant: state.cart.restaurantId ? { id: state.cart.restaurantId, name: rName(state.cart.restaurantId) } : null,
+    items,
+    item_count: items.reduce((a, i) => a + i.quantity, 0),
+    pricing: { item_total: itemTotal, delivery_charge: items.length ? 38 : 0, taxes_and_charges: 0, to_pay: items.length ? itemTotal + 38 - discount : 0 },
+    offers: { coupon_applied: state.cart.coupon?.code ?? null, coupon_discount: discount, free_delivery_applied: false },
+  };
+}
+
 export interface MockState {
+  cart: { restaurantId: string | null; lines: Map<string, number>; coupon: { code: string; discount: number } | null };
+  updateCalls: any[];
   clients: Map<string, { redirect_uris: string[] }>;
   codes: Map<string, { challenge: string; redirect_uri: string; client_id: string }>;
   access: Set<string>;
@@ -29,6 +63,8 @@ export function startMockSwiggy(port = 0): Promise<{
     refresh: new Set(),
     calls: [],
     expireNextAccess: false,
+    cart: { restaurantId: null, lines: new Map(), coupon: null },
+    updateCalls: [],
   };
   let base = "";
 
@@ -151,21 +187,56 @@ export function startMockSwiggy(port = 0): Promise<{
             if (!args?.query) {
               return ok({ isError: true, content: [{ type: "text", text: "query cannot be empty" }] });
             }
+            const q = String(args.query).toLowerCase();
+            const named = RESTAURANTS.filter((r) => r.name.toLowerCase() === q);
             return ok(
               toolResult({
                 query: args.query,
-                restaurants: [
-                  { id: "r1", name: "Test Kitchen A", cuisines: ["North Indian"], deliveryTimeMinutes: 32 },
-                  { id: "r2", name: "Test Kitchen B", cuisines: ["Biryani"], deliveryTimeMinutes: 52 },
-                ],
+                restaurants: named.length ? named : RESTAURANTS.slice(0, 2),
               }),
             );
           }
           if (name === "search_menu") {
+            const items = MENU.filter((m) => (args.vegFilter === 1 ? m.isVeg : true));
             // this one answers with the envelope only in the text block
             return ok({
-              content: [{ type: "text", text: JSON.stringify({ success: true, data: { query: args.query, items: [{ name: "Test Roll", price: 129, menu_item_id: "m1" }] } }) }],
+              content: [{ type: "text", text: JSON.stringify({ success: true, data: { query: args.query, items, totalItems: items.length, hasMore: false } }) }],
             });
+          }
+          if (name === "update_food_cart") {
+            const lines = (args.cartItems ?? []) as { menu_item_id: string; quantity: number }[];
+            for (const l of lines) {
+              const m = MENU.find((x) => x.menu_item_id === l.menu_item_id);
+              if (!m || m.restaurant_id !== args.restaurantId) {
+                return ok({ isError: true, content: [{ type: "text", text: "item_not_found" }], structuredContent: { success: false, error: { message: "item_not_found" } } });
+              }
+            }
+            if (state.cart.restaurantId !== args.restaurantId) state.cart = { restaurantId: args.restaurantId, lines: new Map(), coupon: null };
+            for (const l of lines) state.cart.lines.set(l.menu_item_id, l.quantity); // set semantics
+            state.updateCalls.push(args);
+            return ok(toolResult(cartData(state)));
+          }
+          if (name === "get_food_cart") return ok(toolResult({ data: cartData(state) }));
+          if (name === "flush_food_cart") {
+            state.cart = { restaurantId: null, lines: new Map(), coupon: null };
+            return ok(toolResult({ data: cartData(state) }));
+          }
+          if (name === "fetch_food_coupons") {
+            return ok(
+              toolResult({
+                coupon_sections: [
+                  { title: "Best offers", coupons: [{ id: "NOPE", title: "Not for this cart", applicable: false }, { id: "FEAST", title: "Rs 20 off", applicable: true }] },
+                ],
+                summary: { total_coupons: 2, applicable_coupons: 1, sections_count: 1, filter_applied: "COD" },
+              }),
+            );
+          }
+          if (name === "apply_food_coupon") {
+            if (args.couponCode !== "FEAST" || !state.cart.lines.size) {
+              return ok({ isError: true, content: [{ type: "text", text: "coupon_not_applicable" }] });
+            }
+            state.cart.coupon = { code: "FEAST", discount: 20 };
+            return ok(toolResult(cartData(state)));
           }
           return ok(toolResult({}));
         }

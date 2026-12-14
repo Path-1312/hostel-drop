@@ -110,7 +110,7 @@ test("Fixtures: recorded with phone redacted, replayed in DEMO_MODE", async () =
   const tools = await mcp.listTools("food");
   assert.equal(tools.length, 4);
 
-  const none = await mcp.callTool("get_food_cart", { addressId: "x" });
+  const none = await mcp.callTool("get_restaurant_menu", { restaurantId: "zz", addressId: "x" });
   assert.equal(none.ok, false);
   assert.match(none.error!, /No fixture/);
 

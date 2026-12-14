@@ -8,7 +8,7 @@ run on localhost, or an unlisted, password-protected preview.
 | Step | Date | What gets built | Done when |
 |---|---|---|---|
 | **1 ✅** | 14 Dec | Next.js shell · Swiggy OAuth (PKCE + DCR) · MCP client · fixture recorder · fee / forecast / ops logic with tests | You sign in on /dev, see the Food tools, and `npm run record` fills `fixtures/` |
-| 2 | 15 Dec | S3 Drop Buddy (LLM + tool calling over Food MCP) + MCP trace panel | "spicy, under 150, for the 8:45 drop" → real options → real cart → coupon applied |
+| **2 ✅** | 14 Dec | S3 Drop Buddy (LLM + tool calling over Food MCP) + MCP trace panel | "spicy, under 150, for the 8:45 drop" → real options → real cart → coupon applied |
 | 3 | 16 Dec | S2 Home (Mess Pulse + fill meter) · S4 Checkout (alone vs Drop) · S5 Status + OTP · seeded slots | Full student journey clickable S2 → S5 |
 | 4 | 17 Dec | S6 Rider run sheet · S7 Ops dashboard · "Simulated for pilot" tags | S7 numbers match slide 4 |
 | 5 | 17–18 Dec | Demo mode polish · S1 onboarding (nice) · concept test with 15–20 students | Feedback logged |
@@ -22,8 +22,8 @@ Needs Node 20+ (22 recommended).
 ```bash
 npm install
 cp .env.example .env.local
-npm test            # 11 tests: fee meter, forecast, slide-4 numbers, OAuth, MCP client, fixtures
-npm run dev         # http://localhost:3000  → opens /dev
+npm test            # 20 tests: logic, OAuth, MCP client, fixtures, Drop Buddy (offline, Claude, GPT/Gemini, demo)
+npm run dev         # http://localhost:3000  → opens Drop Buddy; setup page is /dev
 ```
 
 On http://localhost:3000/dev:
@@ -47,6 +47,63 @@ This also writes `fixtures/audit-summary.json`: restaurants per query that deliv
 at 8–9 pm.
 
 To test with no network or login: set `DEMO_MODE=1` in `.env.local` and restart.
+
+## Step 2: Drop Buddy + MCP trace
+
+Open http://localhost:3000/buddy (sign in on /dev first).
+
+1. Put one API key in `.env.local` and set `LLM_PROVIDER` to match (`anthropic`, `openai` or
+   `gemini`). With no key it runs the **offline planner**, a rule-based stand-in that calls the
+   same tools; the trace panel says "model: offline planner" so the video stays honest.
+2. Tap one of the three suggestion chips (the filmed prompts) or type your own.
+3. Drop Buddy searches real dishes (`search_menu`), checks which restaurants can make the 8:45
+   slot (`search_restaurants` delivery time ≤ 45 min), and shows up to 3 cards.
+4. **Add to drop** puts the dish in your **real Swiggy cart** (`update_food_cart`, then
+   `get_food_cart`) and tries coupons (`fetch_food_coupons` → `apply_food_coupon`). A coupon
+   only shows as a saving when the cart shows a discount above ₹0.
+5. The **MCP trace** (side panel on a laptop screen, "Show MCP trace" button on a phone) lists
+   every Swiggy call with its arguments and time. Purple lines are Drop Buddy's decisions;
+   blue are the real Swiggy MCP tools they triggered. Tap a row to expand the arguments.
+6. Type **"start over"** to empty the Swiggy cart after each run (it's your real cart).
+
+### Recording for demo mode
+
+With `RECORD_FIXTURES=1`, do one full live run of each filmed prompt, adding a dish each
+time so a real coupon result is recorded. Then switch to `DEMO_MODE=1`: searches replay
+from fixtures, and the cart runs locally (marked "demo cart" / "sim cart") using only recorded
+dishes, prices and the recorded coupon discount. Nothing is made up; anything not recorded
+fails with a clear message.
+
+### How it's built
+
+```
+lib/agent/tools.ts     6 tools the model can call: find_dishes, show_options, add_to_drop,
+                       find_and_apply_best_coupon, view_cart, clear_cart. No ordering tool.
+lib/agent/run.ts       model → tools → model loop (max 8 steps), streams events to the UI
+lib/agent/prompt.ts    system prompt with the live slot state (orders, fee, cutoff)
+lib/llm/anthropic.ts   Claude Messages API (fetch)
+lib/llm/openai.ts      OpenAI-compatible chat completions: GPT, Gemini, Groq, OpenRouter...
+lib/llm/offline.ts     rule-based planner for no-key / no-network runs
+lib/swiggy/normalize.ts  Swiggy payload → dish / cart / coupon shapes
+lib/swiggy/demoCart.ts   demo-mode cart built from recorded menus
+lib/slots.ts           seeded Hostel B slots (9 orders in the 8:45 drop → ₹15, 6 more = free)
+app/buddy/page.tsx     S3 screen; components/TracePanel.tsx, components/FeeMeter.tsx
+```
+
+Safety rules in code, not just the prompt: options must be slot-eligible, in stock, in
+budget; the cart is never replaced with another restaurant's food without a "yes"; there's
+no tool that can place an order.
+
+### Check on your first live run (I couldn't reach Swiggy from my side)
+
+- **Prices in rupees or paise?** `toRupees()` in `lib/swiggy/normalize.ts` treats anything
+  above ₹1,500 as paise. Look at one raw `search_menu` result on /dev and tell me which it is.
+- **`update_food_cart` item shape.** It sends `{ menu_item_id, quantity }` and the whole
+  desired cart for that restaurant each time. If Swiggy *adds* quantities instead of *setting*
+  them, the cart will double up. Add the same dish twice and check.
+- **Dishes with sizes/variants are skipped** for now (the docs don't list the variant
+  fields). Send me one raw item with `variantsV2` and I'll add support.
+- **Coupon code field.** Coupons are applied by `code`, else `coupon_code`, else `id`.
 
 ## What's in Step 1
 

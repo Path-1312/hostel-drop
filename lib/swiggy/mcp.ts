@@ -17,6 +17,7 @@
 import { config, type SwiggyServer } from "../config";
 import { getAccessToken, refreshTokens, SwiggyAuthError } from "./oauth";
 import { loadFixture, saveFixture, type FixtureMatch } from "./fixtures";
+import { DEMO_CART_TOOLS, handleDemoCart } from "./demoCart";
 
 export const UNSAFE_TOOLS = new Set([
   "place_food_order",
@@ -54,7 +55,7 @@ export interface ToolCallResult {
   summary?: string;
   raw: unknown;
   ms: number;
-  source: "live" | "fixture";
+  source: "live" | "fixture" | "simulated";
   fixtureMatch?: FixtureMatch;
 }
 
@@ -67,7 +68,7 @@ export interface TraceEntry {
   ms: number;
   ok: boolean;
   error?: string;
-  source: "live" | "fixture" | "blocked";
+  source: "live" | "fixture" | "simulated" | "blocked";
   fixtureMatch?: FixtureMatch;
 }
 
@@ -270,6 +271,16 @@ export async function callTool(
     const error = `${tool} is blocked in this prototype (dry run). Set ALLOW_REAL_ORDER=1 only for the one agreed real order.`;
     pushTrace({ server, tool, args, ms: 0, ok: false, error, source: "blocked" });
     return { ok: false, data: null, error, raw: null, ms: 0, source: "live" };
+  }
+
+  if (config.demoMode && DEMO_CART_TOOLS.has(tool)) {
+    // Carts change with every click, so replaying a recorded cart would be wrong.
+    // Demo mode keeps a local cart built from recorded menu items instead.
+    const raw = handleDemoCart(tool, args);
+    const ms = Date.now() - started;
+    const parsed = parseToolResult(raw);
+    pushTrace({ server, tool, args, ms, ok: parsed.ok, error: parsed.error, source: "simulated" });
+    return { ...parsed, raw, ms, source: "simulated" };
   }
 
   if (config.demoMode) {

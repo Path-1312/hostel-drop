@@ -67,3 +67,47 @@ pre.json {
 .trace { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
 .trace li { padding: 6px 0; border-bottom: 1px dashed var(--line); list-style: none; }
 .trace ul { margin: 0; padding: 0; }
+
+/* ---------- Step 2: Drop Buddy ---------- */
+.small-btn { padding: 6px 10px; font-size: 12px; }
+.meter { display: flex; flex-direction: column; gap: 8px; }
+.meter-bar { position: relative; height: 10px; background: var(--orange-soft); border-radius: 999px; overflow: visible; }
+.meter-fill { height: 100%; background: var(--orange); border-radius: 999px; transition: width .6s ease; }
+.meter-tick { position: absolute; top: -3px; width: 2px; height: 16px; background: #fff; border: 1px solid var(--line); }
+
+.buddy { padding-bottom: 120px; }
+.chat { display: flex; flex-direction: column; gap: 8px; }
+.bubble { max-width: 85%; padding: 9px 12px; border-radius: 14px; font-size: 14px; line-height: 1.35; }
+.bubble.user { align-self: flex-end; background: var(--orange); color: #fff; border-bottom-right-radius: 4px; }
+.bubble.buddy { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.bubble.error { align-self: stretch; background: #fdecee; color: var(--red); font-size: 13px; }
+.options { display: flex; flex-direction: column; gap: 8px; }
+.dish { padding: 12px; }
+.dish-name { font-weight: 600; font-size: 14px; }
+.veg-dot { display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--green); border-radius: 2px; position: relative; vertical-align: middle; }
+.veg-dot::after { content: ""; position: absolute; inset: 2px; background: var(--green); border-radius: 50%; }
+.veg-dot.nonveg { border-color: var(--red); }
+.veg-dot.nonveg::after { background: var(--red); }
+
+.cart h3 { font-size: 14px; }
+.fee-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.fee-compare > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.fee-compare .drop { border-color: var(--green); background: var(--green-soft); }
+.fee-compare p { margin: 0; }
+
+.chips { display: flex; flex-direction: column; gap: 6px; }
+.chip { text-align: left; background: #fff; border: 1px dashed var(--orange); color: var(--ink); border-radius: 12px; padding: 9px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+
+.composer { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 390px; display: flex; gap: 8px; padding: 10px 12px 14px; background: var(--bg); border-top: 1px solid var(--line); z-index: 5; }
+.trace-toggle { position: fixed; bottom: 72px; right: max(12px, calc(50% - 183px)); font-size: 12px; padding: 6px 10px; z-index: 6; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+
+/* Trace: bottom sheet on phones, side panel next to the phone on wide screens */
+.trace-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60dvh; overflow: auto; background: #fff; border-top: 2px solid var(--orange); padding: 14px; transform: translateY(100%); transition: transform .25s ease; z-index: 10; }
+.trace-panel.open { transform: none; }
+.trace-agent { color: var(--sim); }
+.trace-mcp { font-weight: 700; color: #2d5fb8; }
+@media (min-width: 1000px) {
+  .trace-panel { left: calc(50% + 211px); right: 16px; top: 16px; bottom: 16px; max-height: none; transform: none; border: 1px solid var(--line); border-radius: var(--radius); }
+  .trace-toggle { display: none; }
+  .phone { margin-left: max(16px, calc(50% - 195px)); }
+}
