@@ -69,7 +69,7 @@ pre.json {
 .trace ul { margin: 0; padding: 0; }
 
 /* ---------- Step 2: Drop Buddy ---------- */
-.small-btn { padding: 6px 10px; font-size: 12px; }
+.small-btn { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 .meter { display: flex; flex-direction: column; gap: 8px; }
 .meter-bar { position: relative; height: 10px; background: var(--orange-soft); border-radius: 999px; overflow: visible; }
 .meter-fill { height: 100%; background: var(--orange); border-radius: 999px; transition: width .6s ease; }
@@ -104,10 +104,12 @@ pre.json {
 /* Trace: bottom sheet on phones, side panel next to the phone on wide screens */
 .trace-panel { position: fixed; left: 0; right: 0; bottom: 0; max-height: 60dvh; overflow: auto; background: #fff; border-top: 2px solid var(--orange); padding: 14px; transform: translateY(100%); transition: transform .25s ease; z-index: 10; }
 .trace-panel.open { transform: none; }
+.trace-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.25); z-index: 9; }
+.trace-panel .trace-close { font-size: 14px; line-height: 1; padding: 6px 9px; }
 .trace-agent { color: var(--sim); }
 .trace-mcp { font-weight: 700; color: #2d5fb8; }
 @media (min-width: 1000px) {
   .trace-panel { left: calc(50% + 211px); right: 16px; top: 16px; bottom: 16px; max-height: none; transform: none; border: 1px solid var(--line); border-radius: var(--radius); }
-  .trace-toggle { display: none; }
+  .trace-toggle, .trace-close, .trace-backdrop { display: none; }
   .phone { margin-left: max(16px, calc(50% - 195px)); }
 }

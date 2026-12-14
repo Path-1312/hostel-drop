@@ -56,6 +56,13 @@ export default function BuddyPage() {
   }, []);
 
   useEffect(() => {
+    if (!showTrace) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setShowTrace(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showTrace]);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [msgs, busy]);
 
@@ -243,13 +250,16 @@ export default function BuddyPage() {
           <button className="btn" disabled={busy || !input.trim()}>Send</button>
         </form>
 
-        <button className="btn secondary trace-toggle" onClick={() => setShowTrace((v) => !v)}>
-          {showTrace ? "Hide" : "Show"} MCP trace ({rows.filter((r) => r.kind === "mcp").length})
-        </button>
+        {!showTrace && (
+          <button className="btn secondary trace-toggle" onClick={() => setShowTrace(true)}>
+            Show MCP trace ({rows.filter((r) => r.kind === "mcp").length})
+          </button>
+        )}
       </main>
 
+      {showTrace && <div className="trace-backdrop" onClick={() => setShowTrace(false)} />}
       <aside className={`trace-panel ${showTrace ? "open" : ""}`}>
-        <TracePanel rows={rows} provider={provider} />
+        <TracePanel rows={rows} provider={provider} onClose={() => setShowTrace(false)} />
       </aside>
     </>
   );

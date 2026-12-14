@@ -19,17 +19,32 @@ const SOURCE_LABEL: Record<string, string> = {
 };
 
 /** Judge-facing log: which real Swiggy MCP tools ran, with what, and how long. */
-export default function TracePanel({ rows, provider }: { rows: TraceRow[]; provider?: string }) {
+export default function TracePanel({
+  rows,
+  provider,
+  onClose,
+}: {
+  rows: TraceRow[];
+  provider?: string;
+  onClose?: () => void;
+}) {
   const [open, setOpen] = useState<number | null>(null);
   const mcpCount = rows.filter((r) => r.kind === "mcp").length;
   return (
     <div className="trace">
       <div className="row between" style={{ marginBottom: 8 }}>
         <h3>Swiggy MCP trace</h3>
-        <span className="muted small">
-          {mcpCount} MCP call{mcpCount === 1 ? "" : "s"}
-          {provider ? ` · model: ${provider === "offline" ? "offline planner" : provider}` : ""}
-        </span>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="muted small">
+            {mcpCount} MCP call{mcpCount === 1 ? "" : "s"}
+            {provider ? ` · model: ${provider === "offline" ? "offline planner" : provider}` : ""}
+          </span>
+          {onClose && (
+            <button className="btn ghost small-btn trace-close" onClick={onClose} aria-label="Close MCP trace">
+              ✕
+            </button>
+          )}
+        </div>
       </div>
       <ul>
         {rows.map((r, i) =>
