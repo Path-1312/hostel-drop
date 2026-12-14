@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env.local
+.env
+# OAuth tokens and client registration for your Swiggy account. Never commit.
+.data/
+next-env.d.ts
+*.tsbuildinfo

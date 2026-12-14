@@ -1,0 +1,69 @@
+:root {
+  --orange: #fc8019;
+  --orange-soft: #fff1e6;
+  --ink: #1b1e24;
+  --muted: #686b78;
+  --line: #e9e9eb;
+  --bg: #f4f4f5;
+  --card: #ffffff;
+  --green: #1ba672;
+  --green-soft: #e7f6ef;
+  --red: #e23744;
+  --sim: #6b5bd2; /* "Simulated for pilot" tag */
+  --radius: 14px;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #d9d9de; }
+
+/* Mobile-first: designed at 390 px; centred phone frame on desktop for recording */
+.phone {
+  max-width: 390px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  background: var(--bg);
+  position: relative;
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.25; }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+h3 { font-size: 14px; }
+p { margin: 0; }
+
+.page { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card { background: var(--card); border-radius: var(--radius); padding: 14px; border: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 8px; }
+.between { justify-content: space-between; }
+.muted { color: var(--muted); font-size: 13px; }
+.small { font-size: 12px; }
+
+.btn {
+  appearance: none; border: 0; border-radius: 10px; padding: 10px 14px;
+  font-weight: 600; font-size: 14px; cursor: pointer; background: var(--orange); color: #fff;
+}
+.btn.secondary { background: var(--orange-soft); color: var(--orange); }
+.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+input, select {
+  font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; width: 100%;
+  background: #fff;
+}
+
+.pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.pill.ok { background: var(--green-soft); color: var(--green); }
+.pill.err { background: #fdecee; color: var(--red); }
+.pill.sim { background: #efecfb; color: var(--sim); }
+.pill.fix { background: #eef3fb; color: #2d5fb8; }
+
+pre.json {
+  font-size: 11px; background: #15171c; color: #d6e2ff; padding: 10px; border-radius: 10px;
+  max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0;
+}
+
+.trace { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.trace li { padding: 6px 0; border-bottom: 1px dashed var(--line); list-style: none; }
+.trace ul { margin: 0; padding: 0; }
