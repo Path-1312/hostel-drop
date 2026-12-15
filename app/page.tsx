@@ -91,7 +91,9 @@ export default function HomePage() {
             <h1>{mess.hostelName} · Tonight</h1>
             <p className="muted small">IIT Gandhinagar · {home.clock.label}</p>
           </div>
-          <a className="small muted" href="/dev">Setup</a>
+          <span className="small muted">
+            <a className="muted" href="/ops">Ops</a> · <a className="muted" href="/dev">Setup</a>
+          </span>
         </header>
 
         {banner && (

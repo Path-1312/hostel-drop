@@ -15,24 +15,29 @@ type OrderData = {
   saving: { vsAlone: number; aloneFeeEstimated: boolean };
   clock: { label: string; minutes: number };
   dropPoint: string;
+  runs: { runs: number; pickedUp: number; orders: number; tripsSaved: number; kitchens: number };
+  myRun: { id: string; index: number; riderName: string; pickups: number } | null;
+  handedOver: { at: number; by: string } | null;
   error?: string;
 };
 
-function headline(s: SlotView, dropPoint: string) {
+function headline(d: OrderData) {
+  const s = d.slot;
   const n = s.kitchens.length;
+  if (d.handedOver) return `Collected at ${fmt(d.handedOver.at)}. Enjoy your dinner!`;
   switch (s.status) {
     case "open":
       return `You're in · ${s.ordersInSlot} orders so far · batching at ${s.cutoffLabel}`;
     case "batched":
       return `Batched: ${s.ordersInSlot} orders from ${n} kitchen${n > 1 ? "s" : ""}`;
     case "cooking":
-      return s.kitchensPickedUp
-        ? `Picking up: ${s.kitchensPickedUp} of ${n} kitchens`
-        : `Kitchens are cooking for the ${s.label} drop`;
+      return d.runs.pickedUp
+        ? `Picked up: ${d.runs.pickedUp} of ${d.runs.runs} runs`
+        : `Kitchens are cooking · ${d.runs.runs} rider runs planned`;
     case "picked":
-      return `Picked up from all ${n} kitchens · rider heading to campus`;
+      return `All ${d.runs.runs} runs picked up from ${n} kitchens · heading to campus`;
     case "arriving":
-      return s.timeline[4].done ? `Rider is at ${dropPoint}` : "Rider at Hostel A, Hostel B next";
+      return s.timeline[4].done ? `Rider is at ${d.dropPoint}: show your OTP` : "Rider at Hostel A, Hostel B next";
     default:
       return "Delivered. Enjoy your dinner!";
   }
@@ -122,7 +127,12 @@ export default function StatusPage() {
           <p className="small" style={{ marginTop: 4 }}>
             {slot.ordersInSlot} orders · delivery <b>{data.currentFee === 0 ? "FREE" : `Rs ${data.currentFee}`}</b>
           </p>
-          <p className="status-line">{headline(slot, data.dropPoint)}</p>
+          <p className="status-line">{headline(data)}</p>
+          {data.myRun && (
+            <a className="small" href={`/rider?slot=${slot.id}&run=${data.myRun.id}`} style={{ display: "block", marginTop: 8 }}>
+              🛵 {data.myRun.riderName} · run {data.myRun.index} of {data.runs.runs} · {data.myRun.pickups} kitchen pickups · See the run sheet ›
+            </a>
+          )}
         </section>
 
         <section className="card">
@@ -152,10 +162,12 @@ export default function StatusPage() {
           )}
         </section>
 
-        <section className="card otp-card">
+        <section className={`card otp-card ${data.handedOver ? "used" : ""}`}>
           <p className="muted small">Your pickup OTP</p>
           <p className="otp">{order.otp}</p>
-          <p className="small">Show to the rider at <b>{data.dropPoint}</b></p>
+          <p className="small">
+            {data.handedOver ? <b style={{ color: "var(--green)" }}>✓ Collected at {fmt(data.handedOver.at)}</b> : <>Show to the rider at <b>{data.dropPoint}</b></>}
+          </p>
         </section>
 
         <section className="card saved">

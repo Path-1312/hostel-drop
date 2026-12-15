@@ -176,3 +176,59 @@ a.card { color: inherit; }
 @media (min-width: 1000px) {
   .trace-panel.dock { display: block; }
 }
+
+/* ---------- Step 4: S6 rider run sheet ---------- */
+.rider-head h1 { font-size: 18px; margin-top: 2px; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-s { font-size: 12px; background: var(--orange-soft); color: var(--ink); border-radius: 999px; padding: 3px 9px; }
+.run-tabs { display: flex; gap: 6px; overflow-x: auto; }
+.run-tab { appearance: none; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.run-tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.stops { list-style: none; margin: 0; padding: 0; }
+.stop { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.stop:last-child { border-bottom: 0; }
+.stop .dot { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; border: 2px solid #c8c9cf; background: #fff; }
+.stop.pickup .dot { border-radius: 3px; }
+.stop.done .dot { background: var(--green); border-color: var(--green); }
+.stop-orders { list-style: none; margin: 4px 0 0; padding: 0; }
+.stop-orders li { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 2px 0; color: var(--muted); }
+.stop-orders li.mine { color: var(--ink); font-weight: 700; }
+.otp-entry { margin-top: 8px; }
+.otp-entry input { max-width: 130px; font-variant-numeric: tabular-nums; }
+.otp-entry input:not(:placeholder-shown) { letter-spacing: 4px; }
+.otp-card.used { border-color: var(--green); background: var(--green-soft); }
+.otp-card.used .otp { color: var(--muted); text-decoration: line-through; }
+
+/* ---------- Step 4: S7 ops dashboard (wide: for the judge, not the phone) ---------- */
+.phone:has(.ops-page) { max-width: 1120px; margin-left: auto !important; margin-right: auto; }
+.ops-page h1 { font-size: 22px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.kpi { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.kpi.hero { border: 2px solid var(--green); background: var(--green-soft); }
+.kpi-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.kpi-value { font-size: 28px; font-weight: 800; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.kpi-value s { color: var(--muted); font-weight: 600; font-size: 20px; }
+.kpi-sub { font-size: 12.5px; color: var(--muted); }
+.ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; }
+.tbl-wrap { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+.tbl th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; }
+.tbl td:first-child { white-space: nowrap; }
+.tbl td { border-bottom: 1px solid #f1f1f3; padding: 7px 8px 7px 0; font-variant-numeric: tabular-nums; }
+.tbl .num { text-align: right; }
+.scale-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 8px; }
+.scale-num { font-size: 20px; font-weight: 800; margin: 2px 0; }
+
+/* forecast vs actual: actual bar + forecast tick, values printed on every row */
+.fc { margin-top: 10px; display: flex; flex-direction: column; gap: 12px; }
+.fc-key { display: flex; align-items: center; gap: 4px; }
+.fc-key-bar { display: inline-block; width: 14px; height: 8px; background: var(--orange); border-radius: 0 4px 4px 0; }
+.fc-key-tick { display: inline-block; width: 2px; height: 12px; background: var(--ink); }
+.fc-row { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; outline: none; }
+.fc-label { display: flex; flex-direction: column; }
+.fc-track { position: relative; height: 22px; background: #f6f6f7; border-radius: 4px; }
+.fc-bar { position: absolute; left: 0; top: 4px; bottom: 4px; background: var(--orange); border-radius: 0 4px 4px 0; min-width: 2px; }
+.fc-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); }
+.fc-val { position: absolute; top: 2px; white-space: nowrap; }
+.fc-tip { position: absolute; left: 0; top: 26px; z-index: 5; background: var(--ink); color: #fff; padding: 6px 8px; border-radius: 6px; white-space: nowrap; }
+.fc-row:hover .fc-track, .fc-row:focus .fc-track { box-shadow: 0 0 0 2px var(--orange-soft); }

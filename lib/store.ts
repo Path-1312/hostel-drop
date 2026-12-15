@@ -57,6 +57,7 @@ export interface SeedOrder {
   itemTotal: number;
   bagCount: number;
   joinAt: number;
+  otp: string;
 }
 
 export interface DropOrder {
@@ -115,6 +116,21 @@ const MESS: MessMeal[] = [
     items: ["Rajma", "Rice", "Roti", "Salad"],
     menuFactor: 1.0,
     ratings: [3, 4, 3, 3, 4].map((stars, i) => ({ userId: `a${i}`, stars })),
+  },
+  // lunch (already served by 7:30 PM): feeds the 1:15 slot's forecast on S7
+  {
+    hostelId: "B",
+    meal: "lunch",
+    items: ["Chole", "Rice", "Roti", "Raita"],
+    menuFactor: 1.0,
+    ratings: [3, 3, 4, 3, 2, 3].map((stars, i) => ({ userId: `bl${i}`, stars })),
+  },
+  {
+    hostelId: "A",
+    meal: "lunch",
+    items: ["Mix veg", "Dal", "Rice", "Roti"],
+    menuFactor: 1.1,
+    ratings: [3, 3, 4, 3].map((stars, i) => ({ userId: `al${i}`, stars })),
   },
 ];
 
@@ -182,6 +198,8 @@ function seedOrders(): SeedOrder[] {
         itemTotal: price * qty,
         bagCount: qty,
         joinAt,
+        // fixed per order so the demo is repeatable; only the rider app checks it
+        otp: String(1000 + ((n * 7919 + i * 104729) % 9000)),
       });
       n++;
     });
@@ -196,6 +214,8 @@ interface State {
   seeded: SeedOrder[];
   orders: DropOrder[];
   profile: Profile;
+  /** orderId -> when the rider handed it over (OTP checked, or simulated for classmates) */
+  handovers: Record<string, { at: number; by: "otp" | "simulated" }>;
 }
 
 const g = globalThis as unknown as { __hdStore?: State };
@@ -207,6 +227,7 @@ function fresh(): State {
     slots: SLOTS.map((s) => ({ ...s })),
     seeded: seedOrders(),
     orders: [],
+    handovers: {},
     profile: { id: ME, name: "You", hostelId: "B", weeklyBudget: 600, spentThisWeek: 180, diet: "any" },
   };
 }
@@ -224,10 +245,16 @@ export function hostel(id: string) {
 export const profile = () => S().profile;
 
 export function messView(hostelId: string, meal: Meal = "dinner") {
-  const m = S().mess.find((x) => x.hostelId === hostelId && x.meal === meal)!;
+  // no mess at late night: students compare against tonight's dinner
+  const m = S().mess.find((x) => x.hostelId === hostelId && x.meal === (meal === "late_night" ? "dinner" : meal))!;
   const h = hostel(hostelId);
   const avg = averageRating(m.ratings.map((r) => r.stars)) ?? 3;
-  const forecast = expectedOrders({ residents: h.residents, meal, avgRating: avg, menuFactor: m.menuFactor });
+  const forecast = expectedOrders({
+    residents: h.residents,
+    meal,
+    avgRating: avg,
+    menuFactor: meal === "late_night" ? 1.0 : m.menuFactor,
+  });
   return {
     hostelId,
     hostelName: h.name,
@@ -431,4 +458,74 @@ export function rateOrder(id: string, rating: { food?: number; drop?: number; ri
 export function budgetView() {
   const p = S().profile;
   return { weekly: p.weeklyBudget, spent: p.spentThisWeek, left: Math.max(0, p.weeklyBudget - p.spentThisWeek), diet: p.diet };
+}
+
+// ---------- everyone's orders in a slot (for rider runs and ops) ----------
+
+export interface SlotOrder {
+  id: string;
+  userName: string;
+  hostelId: string;
+  restaurant: string;
+  items: string[];
+  itemTotal: number;
+  bags: number;
+  joinAt: number;
+  otp: string;
+  mine: boolean;
+}
+
+/** Orders that made it into the slot by `at` (capped at cut-off), oldest first. */
+export function slotOrders(slotId: string, at: number = nowMin()): SlotOrder[] {
+  const { seeded, mine } = ordersIn(slotId, at);
+  const all: SlotOrder[] = [
+    ...seeded.map((o) => ({
+      id: o.id,
+      userName: o.userName,
+      hostelId: o.hostelId,
+      restaurant: o.restaurant,
+      items: o.items,
+      itemTotal: o.itemTotal,
+      bags: o.bagCount,
+      joinAt: o.joinAt,
+      otp: o.otp,
+      mine: false,
+    })),
+    ...mine.map((o) => ({
+      id: o.id,
+      userName: o.userName,
+      hostelId: o.hostelId,
+      restaurant: o.restaurant,
+      items: o.items.map((i) => (i.quantity > 1 ? `${i.quantity} x ${i.name}` : i.name)),
+      itemTotal: o.itemTotal,
+      bags: o.bagCount,
+      joinAt: o.joinedAt,
+      otp: o.otp,
+      mine: true,
+    })),
+  ];
+  return all.sort((a, b) => a.joinAt - b.joinAt || a.id.localeCompare(b.id));
+}
+
+export function rawSlot(slotId: string) {
+  const s = S().slots.find((x) => x.id === slotId);
+  if (!s) throw new Error(`Unknown slot ${slotId}`);
+  return s;
+}
+
+export function allSlots() {
+  return S().slots;
+}
+
+export function hostels() {
+  return S().hostels;
+}
+
+export function handover(orderId: string) {
+  return S().handovers[orderId] ?? null;
+}
+
+export function markHandedOver(orderId: string, at: number, by: "otp" | "simulated") {
+  S().handovers[orderId] ??= { at, by };
+  return S().handovers[orderId];
 }

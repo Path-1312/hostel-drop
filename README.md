@@ -10,7 +10,7 @@ run on localhost, or an unlisted, password-protected preview.
 | **1 ✅** | 14 Dec | Next.js shell · Swiggy OAuth (PKCE + DCR) · MCP client · fixture recorder · fee / forecast / ops logic with tests | You sign in on /dev, see the Food tools, and `npm run record` fills `fixtures/` |
 | **2 ✅** | 14 Dec | S3 Drop Buddy (LLM + tool calling over Food MCP) + MCP trace panel | "spicy, under 150, for the 8:45 drop" → real options → real cart → coupon applied |
 | **3 ✅** | 14 Dec | S2 Home (Mess Pulse + fill meter) · S4 Checkout (alone vs Drop) · S5 Status + OTP · seeded slots | Full student journey clickable S2 → S5 |
-| 4 | 17 Dec | S6 Rider run sheet · S7 Ops dashboard · "Simulated for pilot" tags | S7 numbers match slide 4 |
+| **4 ✅** | 15 Dec | S6 Rider run sheet · S7 Ops dashboard · "Simulated for pilot" tags | S7 numbers match slide 4 |
 | 5 | 17–18 Dec | Demo mode polish · S1 onboarding (nice) · concept test with 15–20 students | Feedback logged |
 | 6 | 19–20 Dec | Fix tester issues · record + edit video | One clean run under 4 minutes |
 | — | 21–22 Dec | Buffer · submit PDF + unlisted video link | Submitted |
@@ -22,7 +22,7 @@ Needs Node 20+ (22 recommended).
 ```bash
 npm install
 cp .env.example .env.local
-npm test            # 33 tests: logic, OAuth, MCP client, fixtures, Drop Buddy, slots, Mess Pulse, joining
+npm test            # 42 tests: logic, OAuth, MCP client, fixtures, Drop Buddy, slots, Mess Pulse, joining, runs, ops
 npm run dev         # http://localhost:3000  → S2 Home; setup page is /dev
 ```
 
@@ -47,6 +47,39 @@ This also writes `fixtures/audit-summary.json`: restaurants per query that deliv
 at 8–9 pm.
 
 To test with no network or login: set `DEMO_MODE=1` in `.env.local` and restart.
+
+## Step 4: S6 Rider run sheet + S7 Ops dashboard
+
+| Screen | URL | What it shows (all simulated for pilot) |
+|---|---|---|
+| S6 Rider run sheet | `/rider` (linked from S5) | your run: rider, 4 kitchen pickups, Hostel A then Hostel B, orders + bags per stop, OTP entry, earnings |
+| S7 Ops dashboard | `/ops` (Home → "Ops") | cost per order Rs 58 → Rs 27.75, trips saved, money passed to students, fill rate, forecast vs actual, Mess Pulse per hostel, slots table, slide-4 scale |
+
+**How runs are planned.** At cut-off the slot's orders are split into runs of ~4 (slide 4),
+never more than 5 (brief: 4–5 per rider). Each order goes to the run that doesn't yet visit its
+kitchen and still needs an order for its hostel, so a run picks up from several kitchens and drops
+at both hostels. Pickups happen 8:12–8:20, Hostel A at 8:43, Hostel B at 8:46. Simple and
+explainable on purpose: a real dispatch algorithm is out of scope (brief section 3).
+
+**Video beat (S5 → S6):** after joining, tap "⏩ Skip to next stage" twice on S5 → "See the run
+sheet". The run shows 4 pickups then Hostel A and Hostel B. Use "⏩ Skip to next stop" to reach
+Hostel A ("Simulate the other students' OTPs"), then Hostel B: type the OTP from S5 → "✓ You: 1
+bag handed over". S5 then says "Collected at 8:46 PM".
+
+**Run earnings** use the deck's cost assumptions: Rs 87 trip (Rs 58 × 1.5) + Rs 6 per drop = Rs 111
+for ~38 min (≈ Rs 178/hour) vs the same 4 orders as solo trips: Rs 232 for ~100 min (≈ Rs 139/hour).
+Labelled illustrative on screen.
+
+**S7 numbers:**
+- Cost / order = Rs 58 × 1.5 ÷ orders per run + Rs 6 (4 per run → Rs 27.75).
+- Trips saved = orders − runs, for slots past cut-off.
+- To students = (Rs 30 standard fee − the fee the drop ended on) × orders.
+- Forecast = Mess Pulse skip-the-mess orders × 40% (slide 4's share that moves to Drops);
+  actual = seeded classmates + you. Lunch has its own seeded mess menu and ratings; late night
+  uses tonight's dinner rating.
+- **Heads-up for the pitch:** a *full* drop (free delivery) passes Rs 30 of the Rs 30.25 saving
+  to students, so Swiggy keeps almost nothing on that slot. The Rs 15 tier is where the deck's
+  "half back to students" holds. S7 shows this honestly ("Swiggy keeps Rs X").
 
 ## Step 3: the student journey (S2 → S3 → S4 → S5)
 
