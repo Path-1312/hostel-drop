@@ -101,18 +101,26 @@ test("Fixtures: recorded with phone redacted, replayed in DEMO_MODE", async () =
   assert.equal(exact.fixtureMatch, "exact");
   assert.equal(exact.data.items[0].name, "Test Roll");
 
-  const loose = await mcp.callTool("search_menu", { query: "paneer roll", addressId: "other" });
-  assert.equal(loose.fixtureMatch, "same-query");
+  const otherAddress = await mcp.callTool("search_menu", { query: "paneer roll", addressId: "other" });
+  assert.equal(otherAddress.fixtureMatch, "same-args");
+  const vegVariant = await mcp.callTool("search_menu", { query: "paneer roll", addressId: "addr_hostelB", vegFilter: 1 });
+  assert.equal(vegVariant.fixtureMatch, "same-query");
 
-  const fallback = await mcp.callTool("search_restaurants", { query: "dosa", addressId: "x" });
-  assert.equal(fallback.fixtureMatch, "latest");
+  // a search that wasn't recorded must NOT be answered with another search's results
+  const unrecorded = await mcp.callTool("search_restaurants", { query: "dosa", addressId: "x" });
+  assert.equal(unrecorded.ok, false);
+  assert.match(unrecorded.error!, /"dosa" wasn't recorded/);
+  assert.match(unrecorded.error!, /Recorded searches: thali/);
+  // calls about nothing specific may still reuse the latest recording
+  const addrAgain = await mcp.callTool("get_addresses", {});
+  assert.equal(addrAgain.ok, true);
 
   const tools = await mcp.listTools("food");
   assert.equal(tools.length, 4);
 
   const none = await mcp.callTool("get_restaurant_menu", { restaurantId: "zz", addressId: "x" });
   assert.equal(none.ok, false);
-  assert.match(none.error!, /No fixture/);
+  assert.match(none.error!, /wasn.t recorded/);
 
   assert.equal(mock.state.calls.length, n, "demo mode makes no network calls");
   process.env.DEMO_MODE = "0";

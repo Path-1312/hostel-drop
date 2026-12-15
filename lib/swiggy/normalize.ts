@@ -44,7 +44,8 @@ export function toMenuItem(raw: any): MenuItem | null {
     name: String(raw.name ?? "Dish"),
     price: toRupees(raw.price),
     isVeg: typeof raw.isVeg === "boolean" ? raw.isVeg : typeof raw.is_veg === "boolean" ? raw.is_veg : null,
-    inStock: raw.inStock !== false && raw.in_stock !== false,
+    // search_menu documents inStock as a number (0 = sold out); carts use in_stock booleans
+    inStock: ![raw.inStock, raw.in_stock].some((v) => v === 0 || v === false || v === "0"),
     rating: typeof raw.rating === "number" ? raw.rating : raw.rating ? Number(raw.rating) || null : null,
     isBestseller: raw.isBestseller === true,
     imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,

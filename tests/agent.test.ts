@@ -184,7 +184,8 @@ test("S2 picks: one addable, slot-eligible dish per search", async () => {
   const { slotPicks } = await import("../lib/picks");
   const r = await slotPicks("dinner-2045");
   assert.equal(r.error, undefined);
-  assert.deepEqual(r.picks.map((p) => p.name), ["Test Chilli Paneer", "Test Roll", "Test Chilli Chicken"]);
+  // one per search: "paneer roll", "chicken biryani" (family biryani is over Rs 250), "masala dosa"
+  assert.deepEqual(r.picks.map((p) => p.name), ["Test Chilli Paneer", "Test Chicken Biryani", "Test Roll"]);
   assert.ok(r.picks.every((p) => p.slotEligible && !p.needsCustomisation));
 });
 

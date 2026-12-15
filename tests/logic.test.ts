@@ -62,3 +62,12 @@ test("slot ops for S7", () => {
   assert.equal(s.tripsSaved, 12);
   assert.equal(s.passedToStudents, 240);
 });
+
+test("menu items: inStock is a number in search_menu (0 = sold out)", async () => {
+  const { toMenuItem } = await import("../lib/swiggy/normalize");
+  const base = { menu_item_id: "m", restaurant_id: "r", name: "x", price: 100 };
+  assert.equal(toMenuItem({ ...base, inStock: 1 })!.inStock, true);
+  assert.equal(toMenuItem({ ...base, inStock: 0 })!.inStock, false);
+  assert.equal(toMenuItem({ ...base })!.inStock, true);
+  assert.equal(toMenuItem({ ...base, in_stock: false })!.inStock, false);
+});

@@ -17,7 +17,15 @@ export interface FixtureFile {
   result: unknown; // raw MCP tools/call result (phone numbers redacted)
 }
 
-export type FixtureMatch = "exact" | "same-query" | "latest";
+export type FixtureMatch = "exact" | "same-args" | "same-query" | "latest";
+
+/** Args that make a call about one specific thing: never answer these with another call's data. */
+const KEYED_ARGS = ["query", "restaurantId", "couponCode", "menu_item_id", "orderId", "cartItems"];
+/** Args that only say where the user is: a recording from another saved address still fits. */
+const LOCATION_ARGS = ["addressId", "latitude", "longitude"];
+
+const without = (a: Record<string, unknown>, keys: string[]) =>
+  JSON.stringify(Object.fromEntries(Object.entries(normalizeArgs(a)).filter(([k]) => !keys.includes(k))));
 
 const IGNORED_DEFAULTS: Record<string, unknown> = { offset: 0, page: 1 };
 
@@ -111,16 +119,45 @@ export function loadFixture(
   const exact = `${fixtureKey(args)}.json`;
   if (fs.existsSync(path.join(dir, exact))) return { file: read(exact), match: "exact" };
 
+  const recorded = fs
+    .readdirSync(dir)
+    .filter((n) => n !== "_latest.json" && n.endsWith(".json"))
+    .map(read);
+
+  // 1. same call recorded from a different saved address
+  const want = without(args, LOCATION_ARGS);
+  const sameArgs = recorded.find((f) => without(f.args, LOCATION_ARGS) === want);
+  if (sameArgs) return { file: sameArgs, match: "same-args" };
+
+  // 2. same search words, recorded with a different veg filter / page
   const wantQuery = normalizeArgs(args).query;
   if (typeof wantQuery === "string") {
-    for (const name of fs.readdirSync(dir)) {
-      if (name === "_latest.json" || !name.endsWith(".json")) continue;
-      const f = read(name);
-      if (normalizeArgs(f.args).query === wantQuery) return { file: f, match: "same-query" };
-    }
+    const sameQuery = recorded.find((f) => normalizeArgs(f.args).query === wantQuery);
+    if (sameQuery) return { file: sameQuery, match: "same-query" };
   }
-  if (fs.existsSync(path.join(dir, "_latest.json"))) {
+
+  // 3. only calls that aren't about a specific dish/restaurant/coupon may reuse the latest one
+  //    (e.g. get_addresses). A search must never be answered with another search's results.
+  const keyed = KEYED_ARGS.some((k) => args[k] != null && args[k] !== "");
+  if (!keyed && fs.existsSync(path.join(dir, "_latest.json"))) {
     return { file: read("_latest.json"), match: "latest" };
   }
   return null;
+}
+
+/** Search words that were recorded for a tool, for "try one of these" hints in demo mode. */
+export function recordedQueries(server: SwiggyServer, tool: string): string[] {
+  const dir = toolDir(server, tool);
+  if (!fs.existsSync(dir)) return [];
+  const out = new Set<string>();
+  for (const name of fs.readdirSync(dir)) {
+    if (name === "_latest.json" || !name.endsWith(".json")) continue;
+    try {
+      const q = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8")).args?.query;
+      if (typeof q === "string" && q.trim()) out.add(q.trim().toLowerCase());
+    } catch {
+      /* skip */
+    }
+  }
+  return [...out].sort();
 }

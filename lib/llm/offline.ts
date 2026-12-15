@@ -69,6 +69,17 @@ export class OfflineProvider implements LlmProvider {
     }
   }
 
+  /** " under Rs 120" or " at Rs 150 each (Rs 300 for two)" */
+  private budgetText(): string {
+    const { maxPrice, qty } = this.req;
+    if (!maxPrice) return "";
+    return qty === 2 ? ` at up to Rs ${maxPrice} each (Rs ${maxPrice * 2} for two)` : ` under Rs ${maxPrice}`;
+  }
+
+  private searchNote(n: number): string {
+    return `${n} "${this.req.query}" pick${n > 1 ? "s" : ""}${this.budgetText()}${this.req.vegOnly ? ", veg" : ""} that make${n > 1 ? "" : "s"} the drop`;
+  }
+
   private call(name: string, args: Record<string, any> = {}): Turn {
     const c: ToolCall = { id: `off_${++this.n}`, name, args };
     return { text: "", calls: [c] };
@@ -126,8 +137,10 @@ export class OfflineProvider implements LlmProvider {
         if (!good.length) {
           return this.say(
             r.error
-              ? `Swiggy search failed: ${r.error}`
-              : `Nothing${this.req.maxPrice ? ` under Rs ${this.req.maxPrice}` : ""} makes the drop right now. Try a higher budget or another dish?`,
+              ? /demo mode/i.test(r.error)
+                ? r.error
+                : `Swiggy search failed: ${r.error}`
+              : `No "${this.req.query}"${this.budgetText()} makes the drop right now. Try a higher budget or another dish?`,
           );
         }
         this.phase = "shown";
@@ -144,12 +157,12 @@ export class OfflineProvider implements LlmProvider {
               .filter(Boolean)
               .join(" · "),
           ),
-          note: `${good.length} option${good.length > 1 ? "s" : ""} that make the drop${this.req.maxPrice ? `, all under Rs ${this.req.maxPrice}` : ""}`,
+          note: this.searchNote(good.length),
         });
       }
 
       case "shown":
-        return this.say("Here are the best picks that make the drop. Tap one to add it.");
+        return this.say(`Searched "${this.req.query}"${this.budgetText()}${this.req.vegOnly ? ", veg only" : ""}. Tap one to add it to the drop.`);
 
       case "added": {
         const r = this.lastResults.add_to_drop ?? {};

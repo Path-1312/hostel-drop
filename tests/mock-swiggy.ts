@@ -19,12 +19,25 @@ export const MENU = [
   { menu_item_id: "m3", restaurant_id: "r2", restaurant_name: rName("r2"), name: "Test Far Away Wrap", price: 139, isVeg: true, inStock: true, rating: 4.8, hasVariants: false },
   { menu_item_id: "m4", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Chilli Chicken", price: 189, isVeg: false, inStock: true, rating: 4.0, hasVariants: false },
   { menu_item_id: "m5", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Combo", price: 119, isVeg: true, inStock: true, rating: 4.9, hasVariants: true, variantsV2: [{ group_id: "g1" }] },
-  { menu_item_id: "m6", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Sold Out", price: 99, isVeg: true, inStock: false, rating: 5, hasVariants: false },
+  { menu_item_id: "m6", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Sold Out", price: 99, isVeg: true, inStock: 0, rating: 5, hasVariants: false },
 ];
+// Query-specific dishes, so tests can tell searches apart (default searches return MENU)
+export const SPECIAL_MENU: Record<string, typeof MENU> = {
+  khichdi: [
+    { menu_item_id: "k1", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Dal Khichdi", price: 109, isVeg: true, inStock: 1, rating: 4.2, hasVariants: false },
+    { menu_item_id: "k2", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Masala Khichdi", price: 119, isVeg: true, inStock: 1, rating: 4.0, hasVariants: false },
+  ] as any,
+  biryani: [
+    { menu_item_id: "b1", restaurant_id: "r3", restaurant_name: rName("r3"), name: "Test Chicken Biryani", price: 149, isVeg: false, inStock: 1, rating: 4.5, hasVariants: false },
+    { menu_item_id: "b2", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Veg Biryani", price: 139, isVeg: true, inStock: 1, rating: 4.1, hasVariants: false },
+    { menu_item_id: "b3", restaurant_id: "r1", restaurant_name: rName("r1"), name: "Test Family Biryani", price: 289, isVeg: false, inStock: 1, rating: 4.6, hasVariants: false },
+  ] as any,
+};
+const ALL_ITEMS = () => [...MENU, ...Object.values(SPECIAL_MENU).flat()];
 
 function cartData(state: MockState) {
   const items = [...state.cart.lines.entries()].map(([id, quantity]) => {
-    const m = MENU.find((x) => x.menu_item_id === id)!;
+    const m = ALL_ITEMS().find((x) => x.menu_item_id === id)!;
     return { menu_item_id: id, name: m.name, quantity, is_veg: m.isVeg, final_price: m.price * quantity, in_stock: true };
   });
   const itemTotal = items.reduce((a, i) => a + i.final_price, 0);
@@ -197,7 +210,8 @@ export function startMockSwiggy(port = 0): Promise<{
             );
           }
           if (name === "search_menu") {
-            const items = MENU.filter((m) => (args.vegFilter === 1 ? m.isVeg : true));
+            const special = Object.entries(SPECIAL_MENU).find(([k]) => String(args.query).toLowerCase().includes(k));
+            const items = (special ? special[1] : MENU).filter((m) => (args.vegFilter === 1 ? m.isVeg : true));
             // this one answers with the envelope only in the text block
             return ok({
               content: [{ type: "text", text: JSON.stringify({ success: true, data: { query: args.query, items, totalItems: items.length, hasMore: false } }) }],
@@ -206,7 +220,7 @@ export function startMockSwiggy(port = 0): Promise<{
           if (name === "update_food_cart") {
             const lines = (args.cartItems ?? []) as { menu_item_id: string; quantity: number }[];
             for (const l of lines) {
-              const m = MENU.find((x) => x.menu_item_id === l.menu_item_id);
+              const m = ALL_ITEMS().find((x) => x.menu_item_id === l.menu_item_id);
               if (!m || m.restaurant_id !== args.restaurantId) {
                 return ok({ isError: true, content: [{ type: "text", text: "item_not_found" }], structuredContent: { success: false, error: { message: "item_not_found" } } });
               }

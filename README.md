@@ -22,7 +22,7 @@ Needs Node 20+ (22 recommended).
 ```bash
 npm install
 cp .env.example .env.local
-npm test            # 31 tests: logic, OAuth, MCP client, fixtures, Drop Buddy, slots, Mess Pulse, joining
+npm test            # 33 tests: logic, OAuth, MCP client, fixtures, Drop Buddy, slots, Mess Pulse, joining
 npm run dev         # http://localhost:3000  → S2 Home; setup page is /dev
 ```
 
@@ -97,6 +97,12 @@ Recording tip: chat with Drop Buddy with the clock paused, then **+5m** to 7:50 
 `npm run record` now runs the same dish search Drop Buddy uses (including the delivery-time
 lookups) for the S2 picks, the 3 filmed prompts and the offline planner's fallbacks, plus
 `get_payment_options`. Run it again on your machine before filming.
+
+**Demo mode never swaps in another search's results.** A search that wasn't recorded says
+so ("Demo mode: the search "pizza" wasn't recorded… Recorded searches: …") instead of showing
+dishes from some other search. Fixtures from the Step 1 recorder don't include the delivery-time
+lookups or the "biryani" search, so with those, Home picks and some chips will say "not
+recorded" until you run `npm run record` again.
 
 ## Step 2: Drop Buddy + MCP trace
 

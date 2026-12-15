@@ -1,4 +1,5 @@
 /** S2 "Picks that make the 8:45 drop": one good dish each from 3 searches (real Swiggy MCP). */
+import { config } from "./config";
 import { hostelAddressId } from "./swiggy/address";
 import { searchSlotDishes, addable, type SlotDish } from "./agent/dishes";
 import { slotView, budgetView } from "./store";
@@ -25,16 +26,28 @@ export async function slotPicks(slotId: string): Promise<{ picks: SlotDish[]; er
   );
   const picks: SlotDish[] = [];
   const errors: string[] = [];
+  let unknownEta = 0;
   for (const r of results) {
     if (!r.ok) {
       errors.push(r.error);
       continue;
     }
+    unknownEta += r.dishes.filter((d) => d.slotEligible === null).length;
     const best = r.dishes.find((d) => addable(d) && !picks.some((p) => p.menuItemId === d.menuItemId));
     if (best) picks.push(best);
   }
   if (picks.length) cache().set(key, { at: Date.now(), picks });
-  return { picks, error: picks.length ? undefined : errors[0] ?? "No dishes make the slot right now." };
+  let error: string | undefined;
+  if (!picks.length) {
+    error =
+      errors[0] ??
+      (unknownEta && config.demoMode
+        ? "Demo mode: these restaurants' delivery times weren't recorded. Run npm run record."
+        : unknownEta
+          ? "Couldn't confirm delivery times for nearby restaurants. Try again in a minute."
+          : "No dishes near the hostel make this slot right now.");
+  }
+  return { picks, error };
 }
 
 export function clearPicks() {

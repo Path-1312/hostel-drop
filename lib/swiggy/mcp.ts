@@ -16,7 +16,7 @@
  */
 import { config, type SwiggyServer } from "../config";
 import { getAccessToken, refreshTokens, SwiggyAuthError } from "./oauth";
-import { loadFixture, saveFixture, type FixtureMatch } from "./fixtures";
+import { loadFixture, saveFixture, recordedQueries, type FixtureMatch } from "./fixtures";
 import { DEMO_CART_TOOLS, handleDemoCart } from "./demoCart";
 
 export const UNSAFE_TOOLS = new Set([
@@ -287,7 +287,11 @@ export async function callTool(
     const hit = loadFixture(server, tool, args);
     const ms = Date.now() - started;
     if (!hit) {
-      const error = `No fixture recorded for ${server}/${tool}. Record one with DEMO_MODE=0 RECORD_FIXTURES=1.`;
+      const what = args.query ? `the search "${args.query}"` : args.restaurantId ? `${tool} for this restaurant` : tool;
+      const known = args.query ? recordedQueries(server, tool).slice(0, 6) : [];
+      const error =
+        `Demo mode: ${what} wasn't recorded. Run npm run record (or turn DEMO_MODE off) to get real Swiggy results.` +
+        (known.length ? ` Recorded searches: ${known.join(", ")}.` : "");
       pushTrace({ server, tool, args, ms, ok: false, error, source: "fixture" });
       return { ok: false, data: null, error, raw: null, ms, source: "fixture" };
     }
