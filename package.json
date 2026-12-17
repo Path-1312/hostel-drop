@@ -8,7 +8,9 @@
     "build": "next build",
     "start": "next start -p 3000",
     "record": "tsx scripts/record-fixtures.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "dev:mock": "tsx scripts/dev-mock.ts",
+    "sim": "tsx scripts/dev-mock.ts --sim"
   },
   "dependencies": {
     "next": "^16.0.0",

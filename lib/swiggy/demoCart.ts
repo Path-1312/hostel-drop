@@ -63,7 +63,8 @@ function findRecordedItem(menuItemId: string): MenuItem | null {
   for (const f of readFixtures("get_restaurant_menu")) {
     const d = envelopeOf(f.result)?.data;
     const restaurantId = String(f.args?.restaurantId ?? d?.restaurant?.id ?? "");
-    for (const cat of d?.categories ?? []) {
+    const groups = (d?.categories ?? []).flatMap((cat: any) => (Array.isArray(cat?.subcategories) ? cat.subcategories : [cat]));
+    for (const cat of groups) {
       for (const raw of cat?.items ?? cat?.menuItems ?? []) {
         const it = toMenuItem({ restaurant_id: restaurantId, restaurant_name: d?.restaurant?.name, ...raw });
         if (it?.menuItemId === menuItemId) return it;
@@ -119,6 +120,7 @@ function cartPayload() {
       quantity: l.quantity,
       is_veg: l.item.isVeg,
       final_price: (l.item.price ?? 0) * l.quantity,
+      ...(l.item.imageUrl ? { imageUrl: l.item.imageUrl } : {}),
       in_stock: true,
     })),
     item_count: c.lines.reduce((a, l) => a + l.quantity, 0),

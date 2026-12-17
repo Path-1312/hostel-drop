@@ -31,8 +31,8 @@ test("three filmed prompts: different dishes live, same dishes in demo mode; unr
     said.push(r.texts.at(-1));
   }
   assert.deepEqual(demo, live, "each chip replays its own recorded search");
-  assert.match(said[1], /"khichdi" under Rs 120, veg only/);
-  assert.match(said[2], /Rs 150 each \(Rs 300 for two\)/);
+  assert.match(said[1], /"khichdi" under ₹120, veg only/);
+  assert.match(said[2], /₹150 each \(₹300 for two\)/);
 
   const miss = await ask("M", "pizza under 200");
   assert.match(miss.texts.at(-1)!, /"pizza" wasn't recorded/);

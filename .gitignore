@@ -6,3 +6,5 @@ node_modules/
 .data/
 next-env.d.ts
 *.tsbuildinfo
+# Dev-only sign-in to the local Swiggy stand-in (npm run dev:mock).
+.data-dev/

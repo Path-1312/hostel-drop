@@ -25,6 +25,7 @@ export interface MenuItem {
   rating: number | null;
   isBestseller: boolean;
   imageUrl?: string;
+  description?: string;
   /** true when the item needs a variant or add-on choice before it can go in a cart */
   needsCustomisation: boolean;
 }
@@ -49,6 +50,7 @@ export function toMenuItem(raw: any): MenuItem | null {
     rating: typeof raw.rating === "number" ? raw.rating : raw.rating ? Number(raw.rating) || null : null,
     isBestseller: raw.isBestseller === true,
     imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
+    description: typeof raw.description === "string" && raw.description.trim() ? raw.description.trim() : undefined,
     // add-ons are optional, so only variants force a choice
     needsCustomisation: hasVariants,
   };
@@ -58,7 +60,7 @@ export interface CartView {
   cartId: string | null;
   restaurantId: string | null;
   restaurantName: string | null;
-  items: { menuItemId: string; name: string; quantity: number; total: number | null; isVeg: boolean | null }[];
+  items: { menuItemId: string; name: string; quantity: number; total: number | null; isVeg: boolean | null; imageUrl?: string }[];
   itemCount: number;
   itemTotal: number | null;
   deliveryCharge: number | null;
@@ -86,7 +88,8 @@ export function toCartView(data: any, simulated = false): CartView {
       name: String(i.name ?? "Item"),
       quantity: Number(i.quantity ?? 1),
       total: toRupees(i.final_price ?? i.total ?? i.subtotal),
-      isVeg: typeof i.is_veg === "boolean" ? i.is_veg : null,
+      isVeg: typeof i.is_veg === "boolean" ? i.is_veg : i.is_veg === 1 || i.is_veg === "1" ? true : i.is_veg === 0 || i.is_veg === "0" ? false : null,
+      ...(typeof i.imageUrl === "string" ? { imageUrl: i.imageUrl } : {}),
     })),
     itemCount: Number(c.item_count ?? items.reduce((a: number, i: any) => a + Number(i.quantity ?? 1), 0)),
     itemTotal: toRupees(pricing.item_total),

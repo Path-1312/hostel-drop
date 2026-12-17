@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { readCart } from "@/lib/agent/coupons";
 import { hostelAddressId } from "@/lib/swiggy/address";
-import { callTool } from "@/lib/swiggy/mcp";
+import { callTool, traceEvent } from "@/lib/swiggy/mcp";
 import { SwiggyAuthError } from "@/lib/swiggy/oauth";
 import { joinSlot, JoinError, slotView } from "@/lib/store";
 
@@ -21,6 +21,14 @@ export async function POST(req: Request) {
     const cart = await readCart(addressId);
     if (!cart) return NextResponse.json({ error: "Couldn't read your Swiggy cart." }, { status: 502 });
     const order = joinSlot(slotId, cart);
+    const after = slotView(slotId);
+    traceEvent(
+      "pilot",
+      "Joined Drop",
+      `Order ${after.ordersInSlot}/15 in the ${after.label} Drop · delivery ₹${order.feeAtJoin}${after.fee === 0 ? " · Drop full, FREE for everyone" : ""}`,
+      { orderId: order.id, otp: order.otp },
+    );
+    traceEvent("pilot", "place_food_order", "Not called: joining is a dry run. The cart was saved on the Drop order instead.");
     const flushed = await callTool("flush_food_cart", { addressId });
     return NextResponse.json({
       orderId: order.id,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
 import { clockView } from "@/lib/demo/clock";
-import { budgetView, messView, myOrders, nextOpenSlot, orderView, profile, slotsFor } from "@/lib/store";
+import { budgetView, hostel, messView, myOrders, nextOpenSlot, orderView, profile, slotsFor } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,8 @@ export async function GET() {
     demoMode: config.demoMode,
     clock: clockView(),
     hostelId: me.hostelId,
+    hostel: hostel(me.hostelId),
+    verified: me.verified,
     budget: budgetView(),
     mess: messView(me.hostelId),
     nextSlot: nextOpenSlot(me.hostelId),

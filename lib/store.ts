@@ -87,6 +87,9 @@ export interface Profile {
   id: string;
   name: string;
   hostelId: string;
+  /** Swiggy Student Rewards check done + hostel chosen (S1). Simulated for pilot. */
+  verified: boolean;
+  email: string;
   weeklyBudget: number;
   spentThisWeek: number;
   diet: "any" | "veg";
@@ -96,10 +99,17 @@ export interface Profile {
 
 const ME = "me";
 
+// The two pilot hostels in tonight's runs (ids stay A/B: the rider drops at A, then B).
 const HOSTELS: Hostel[] = [
-  { id: "A", campusId: "iitgn", name: "Hostel A", residents: 480, dropPoint: "Hostel A entrance" },
+  { id: "A", campusId: "iitgn", name: "Aibaan", residents: 480, dropPoint: "Aibaan main entrance" },
   // 540 residents: with the seeded ratings, your 2-star rating moves the forecast from ~25 to ~26
-  { id: "B", campusId: "iitgn", name: "Hostel B", residents: 540, dropPoint: "Hostel B entrance" },
+  { id: "B", campusId: "iitgn", name: "Beauki", residents: 540, dropPoint: "Beauki main entrance" },
+];
+
+/** All IIT Gandhinagar hostels, for the S1 picker. Only the pilot hostels have Drops. */
+export const IITGN_HOSTELS = [
+  "Aibaan", "Beauki", "Chimair", "Duven", "Emiet", "Firpeal",
+  "Griwiksh", "Hiqom", "Ijokha", "Jurqia", "Kyzeel", "Lekhaag",
 ];
 
 const MESS: MessMeal[] = [
@@ -162,6 +172,8 @@ const DISHES = [
 
 /** The slot's restaurant cluster: real nearby kitchens from the recorded audit, else placeholders. */
 export function clusterRestaurants(): string[] {
+  const fromEnv = (process.env.HOSTEL_DROP_CLUSTER ?? "").split("|").filter(Boolean); // set by npm run sim
+  if (fromEnv.length >= 2) return fromEnv.slice(0, 4);
   try {
     const a = JSON.parse(fs.readFileSync(path.join(config.fixturesDir, "audit-summary.json"), "utf8"));
     const names: string[] = (a.slotCluster ?? []).map((r: { name: string }) => r.name).filter(Boolean);
@@ -207,7 +219,20 @@ function seedOrders(): SeedOrder[] {
   return out;
 }
 
+export interface Push {
+  id: number;
+  title: string;
+  body: string;
+  href: string;
+  /** wall-clock ms: the phone shows it from then on */
+  showAt: number;
+}
+
 interface State {
+  /** changes on every reset, so the phone forgets which notifications it has shown */
+  epoch: string;
+  pushes: Push[];
+  pushed: Record<string, true>;
   hostels: Hostel[];
   mess: MessMeal[];
   slots: Slot[];
@@ -222,19 +247,63 @@ const g = globalThis as unknown as { __hdStore?: State };
 
 function fresh(): State {
   return {
+    epoch: crypto.randomBytes(4).toString("hex"),
+    pushes: [],
+    pushed: {},
     hostels: HOSTELS.map((h) => ({ ...h })),
     mess: MESS.map((m) => ({ ...m, ratings: m.ratings.map((r) => ({ ...r })) })),
     slots: SLOTS.map((s) => ({ ...s })),
     seeded: seedOrders(),
     orders: [],
     handovers: {},
-    profile: { id: ME, name: "You", hostelId: "B", weeklyBudget: 600, spentThisWeek: 180, diet: "any" },
+    profile: {
+      id: ME,
+      name: "Kunal",
+      hostelId: "B",
+      verified: false,
+      email: "kunal.s@iitgn.ac.in",
+      weeklyBudget: 600,
+      spentThisWeek: 180,
+      diet: "any",
+    },
   };
 }
 const S = () => (g.__hdStore ??= fresh());
 
 export function resetStore() {
   g.__hdStore = fresh();
+}
+
+export const epoch = () => S().epoch;
+
+// ---------- S1 verification (simulated: Swiggy MCP has no Student Rewards tool) ----------
+
+export function verifyStudent(hostelId: string) {
+  const h = S().hostels.find((x) => x.id === hostelId);
+  if (!h) throw new Error("Hostel Drop isn't live in that hostel yet.");
+  const p = S().profile;
+  p.verified = true;
+  p.hostelId = h.id;
+  return p;
+}
+
+// ---------- phone notifications (push banners inside the phone frame) ----------
+
+/** Queue a notification. `key` makes it fire once per demo run. */
+export function notify(n: Omit<Push, "id" | "showAt">, opts: { key?: string; delayMs?: number } = {}) {
+  const st = S();
+  if (opts.key) {
+    if (st.pushed[opts.key]) return null;
+    st.pushed[opts.key] = true;
+  }
+  const push: Push = { ...n, id: st.pushes.length + 1, showAt: Date.now() + (opts.delayMs ?? 0) };
+  st.pushes.push(push);
+  return push;
+}
+
+export function latestPush(): Push | null {
+  const due = S().pushes.filter((p) => p.showAt <= Date.now());
+  return due.at(-1) ?? null;
 }
 
 // ---------- mess pulse ----------
@@ -301,8 +370,8 @@ export function slotTimeline(s: Slot) {
     { key: "batched", label: "Batched", at: s.cutoff },
     { key: "cooking", label: "Cooking", at: s.cutoff + 5 },
     { key: "picked", label: "Picked up", at: s.time - 25 },
-    { key: "hostelA", label: "Hostel A", at: s.time - 2 },
-    { key: "hostelB", label: "Hostel B", at: s.time + 1 },
+    { key: "hostelA", label: hostel("A").name, at: s.time - 2 },
+    { key: "hostelB", label: hostel("B").name, at: s.time + 1 },
   ];
 }
 

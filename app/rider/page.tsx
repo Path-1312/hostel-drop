@@ -48,7 +48,7 @@ export default function RiderPage() {
   return (
     <main className="page rider">
       <header className="row between">
-        <a href="/status" className="small">‹ Your drop</a>
+        <a href="/drop" className="small">‹ Hostel Drop</a>
         <span className="pill sim">Simulated for pilot</span>
       </header>
 

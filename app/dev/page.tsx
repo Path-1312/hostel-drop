@@ -9,6 +9,8 @@ type Status = {
   demoMode: boolean;
   recordFixtures: boolean;
   allowRealOrder: boolean;
+  tokenWorks?: boolean;
+  tokenError?: string;
 };
 type Trace = {
   id: number;
@@ -45,7 +47,7 @@ export default function DevPage() {
   const [showRaw, setShowRaw] = useState(false);
 
   const refreshStatus = useCallback(async () => {
-    setStatus(await (await fetch("/api/auth/status")).json());
+    setStatus(await (await fetch("/api/auth/status?check=1")).json());
   }, []);
   const refreshTrace = useCallback(async () => {
     const j = await (await fetch("/api/mcp/call")).json();
@@ -128,8 +130,14 @@ export default function DevPage() {
         <div className="row between">
           <h2>1 · Swiggy account</h2>
           {status && (
-            <span className={`pill ${status.signedIn || status.demoMode ? "ok" : "err"}`}>
-              {status.demoMode ? "fixtures" : status.signedIn ? "connected" : "not connected"}
+            <span className={`pill ${status.demoMode || (status.signedIn && status.tokenWorks !== false) ? "ok" : "err"}`}>
+              {status.demoMode
+                ? "fixtures"
+                : !status.signedIn
+                  ? "not connected"
+                  : status.tokenWorks === false
+                    ? "signed in · MCP rejects token"
+                    : "connected · MCP works"}
             </span>
           )}
         </div>
@@ -145,11 +153,17 @@ export default function DevPage() {
                 Token expires {new Date(status.expiresAt).toLocaleString()}
               </>
             )}
+            {status.tokenError && (
+              <>
+                <br />
+                <b style={{ color: "#c0392b" }}>MCP check: {status.tokenError}</b>
+              </>
+            )}
           </p>
         )}
         <div className="row" style={{ marginTop: 10 }}>
           <a className="btn" href="/api/auth/login">
-            Connect Swiggy
+            {status?.signedIn ? "Reconnect Swiggy" : "Connect Swiggy"}
           </a>
           {status?.signedIn && (
             <button className="btn ghost" onClick={signOut}>

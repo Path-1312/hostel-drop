@@ -69,15 +69,15 @@ export class OfflineProvider implements LlmProvider {
     }
   }
 
-  /** " under Rs 120" or " at Rs 150 each (Rs 300 for two)" */
+  /** " under ₹120" or " at ₹150 each (₹300 for two)" */
   private budgetText(): string {
     const { maxPrice, qty } = this.req;
     if (!maxPrice) return "";
-    return qty === 2 ? ` at up to Rs ${maxPrice} each (Rs ${maxPrice * 2} for two)` : ` under Rs ${maxPrice}`;
+    return qty === 2 ? ` at up to ₹${maxPrice} each (₹${maxPrice * 2} for two)` : ` under ₹${maxPrice}`;
   }
 
   private searchNote(n: number): string {
-    return `${n} "${this.req.query}" pick${n > 1 ? "s" : ""}${this.budgetText()}${this.req.vegOnly ? ", veg" : ""} that make${n > 1 ? "" : "s"} the drop`;
+    return `${n} "${this.req.query}" pick${n > 1 ? "s" : ""}${this.budgetText()}${this.req.vegOnly ? ", veg" : ""} that make${n > 1 ? "" : "s"} the Drop`;
   }
 
   private call(name: string, args: Record<string, any> = {}): Turn {
@@ -140,7 +140,7 @@ export class OfflineProvider implements LlmProvider {
               ? /demo mode/i.test(r.error)
                 ? r.error
                 : `Swiggy search failed: ${r.error}`
-              : `No "${this.req.query}"${this.budgetText()} makes the drop right now. Try a higher budget or another dish?`,
+              : `No "${this.req.query}"${this.budgetText()} makes the Drop right now. Try a higher budget or another dish?`,
           );
         }
         this.phase = "shown";
@@ -149,7 +149,7 @@ export class OfflineProvider implements LlmProvider {
           optionIds: top.map((c: any) => c.optionId),
           why: top.map((c: any) =>
             [
-              this.req.maxPrice && c.price != null ? `Rs ${this.req.maxPrice - c.price} under budget` : null,
+              this.req.maxPrice && c.price != null && this.req.maxPrice - c.price >= 10 ? `₹${this.req.maxPrice - c.price} under budget` : null,
               c.bestseller ? "bestseller" : null,
               c.rating ? `rated ${c.rating}` : null,
               this.req.qty === 2 ? "x2 for you both" : null,
@@ -162,7 +162,7 @@ export class OfflineProvider implements LlmProvider {
       }
 
       case "shown":
-        return this.say(`Searched "${this.req.query}"${this.budgetText()}${this.req.vegOnly ? ", veg only" : ""}. Tap one to add it to the drop.`);
+        return this.say(`Searched "${this.req.query}"${this.budgetText()}${this.req.vegOnly ? ", veg only" : ""}. Tap one to add it to the Drop.`);
 
       case "added": {
         const r = this.lastResults.add_to_drop ?? {};
@@ -178,9 +178,9 @@ export class OfflineProvider implements LlmProvider {
       case "coupon": {
         const add = this.lastResults.add_to_drop ?? {};
         const c = this.lastResults.find_and_apply_best_coupon ?? {};
-        const saving = c.applied && c.discount > 0 ? ` Coupon ${c.applied} saved Rs ${c.discount}.` : "";
+        const saving = c.applied && c.discount > 0 ? ` Coupon ${c.applied} saved ₹${c.discount}.` : "";
         return this.say(
-          `Done: ${add.added ?? "added"} is in your ${add.drop?.label ?? ""} drop.${saving} Tap Review & join when you're ready.`.replace(/\s+/g, " "),
+          `Done: ${add.added ?? "added"} is in your ${add.drop?.label ?? ""} Drop.${saving} Tap Review & join when you're ready.`.replace(/\s+/g, " "),
         );
       }
 

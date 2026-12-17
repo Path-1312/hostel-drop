@@ -50,7 +50,7 @@ export const TOOL_DEFS: ToolDef[] = [
       type: "object",
       properties: {
         optionIds: { type: "array", items: { type: "string" }, maxItems: 3 },
-        why: { type: "array", items: { type: "string" }, description: "One short reason per option, same order, e.g. 'spicy, Rs 21 under budget'" },
+        why: { type: "array", items: { type: "string" }, description: "One short reason per option, same order, e.g. 'spicy, ₹21 under budget'" },
         note: { type: "string", description: "Optional one-line caption above the cards" },
       },
       required: ["optionIds"],

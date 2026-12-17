@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import "./globals.css";
-import DemoBar from "@/components/DemoBar";
+import { DM_Sans } from "next/font/google";
+import "./app.css";
+
+const dm = DM_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700", "800"], variable: "--font-dm" });
 
 export const metadata: Metadata = {
-  title: "Hostel Drop",
+  title: "Swiggy · Hostel Drop",
   description: "Swiggy Hostel Drop prototype - Team Late Night Bytes, IIT Gandhinagar",
   robots: { index: false, follow: false }, // private: do not publish without Swiggy approval
 };
@@ -16,13 +18,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <div className="phone">
-          <DemoBar />
-          {children}
-        </div>
-      </body>
+    <html lang="en" className={dm.variable}>
+      <body>{children}</body>
     </html>
   );
 }

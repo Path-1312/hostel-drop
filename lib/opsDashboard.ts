@@ -37,6 +37,8 @@ export function opsView(at: number = nowMin()) {
     return {
       id: s.id,
       label: s.label,
+      hostels: s.hostelNames,
+      extra: s.extra,
       meal: s.meal,
       status: s.status,
       planned,
@@ -52,6 +54,35 @@ export function opsView(at: number = nowMin()) {
       batchingSaving: pooledCost != null ? orders * (BASELINE_COST_PER_ORDER - pooledCost) : 0,
     };
   });
+
+  // rider runs and kitchen tickets, once a slot's plan is made at cut-off
+  const runList = slots.flatMap((s) =>
+    buildRuns(s.id, at).map((r) => ({
+      id: r.id,
+      slotLabel: s.label,
+      rider: r.riderName,
+      orders: r.orders.length,
+      bags: r.bags,
+      pickups: r.stops.filter((x) => x.kind === "pickup").map((x) => ({ name: x.name, atLabel: x.atLabel, done: x.done })),
+      drops: r.stops.filter((x) => x.kind === "drop").map((x) => ({ name: x.name, atLabel: x.atLabel, done: x.done })),
+      riderEarns: r.earnings.total,
+      state: (s.status === "done" ? "done" : r.stops.some((x) => x.kind === "pickup" && x.done) ? "out" : "waiting") as "done" | "out" | "waiting",
+    })),
+  ).reverse(); // newest Drop first
+  const ticketMap = new Map<string, { kitchen: string; slotLabel: string; orders: number; bags: number; readyBy: number; readyByLabel: string; picked: boolean }>();
+  for (const s of slots)
+    for (const r of buildRuns(s.id, at))
+      for (const st of r.stops)
+        if (st.kind === "pickup") {
+          const key = `${s.id}|${st.name}`;
+          const t = ticketMap.get(key) ?? { kitchen: st.name, slotLabel: s.label, orders: 0, bags: 0, readyBy: st.at, readyByLabel: st.atLabel, picked: true };
+          t.orders += st.orders.length;
+          t.bags += st.bags;
+          if (st.at < t.readyBy) Object.assign(t, { readyBy: st.at, readyByLabel: st.atLabel });
+          t.picked = t.picked && st.done;
+          ticketMap.set(key, t);
+        }
+  const kitchenTickets = [...ticketMap.values()].sort((a, b) => b.readyBy - a.readyBy || b.orders - a.orders); // newest first
 
   // forecast vs actual, per meal (Mess Pulse forecast x share that goes through a Drop)
   const meals = (["lunch", "dinner", "late_night"] as Meal[]).map((meal) => {
@@ -115,6 +146,8 @@ export function opsView(at: number = nowMin()) {
     }),
     meals,
     slots: slotRows,
+    runs: runList,
+    kitchenTickets,
     scale: campusModel(),
     simulated: true as const,
   };

@@ -18,6 +18,7 @@ import { config, type SwiggyServer } from "../config";
 import { getAccessToken, refreshTokens, SwiggyAuthError } from "./oauth";
 import { loadFixture, saveFixture, recordedQueries, type FixtureMatch } from "./fixtures";
 import { DEMO_CART_TOOLS, handleDemoCart } from "./demoCart";
+import { describeCall } from "./describe";
 
 export const UNSAFE_TOOLS = new Set([
   "place_food_order",
@@ -62,14 +63,18 @@ export interface ToolCallResult {
 export interface TraceEntry {
   id: number;
   at: string;
+  /** mcp = a real Swiggy MCP call; agent = a Drop Buddy decision; pilot = Hostel Drop's own (simulated) logic */
+  kind: "mcp" | "agent" | "pilot";
   server: SwiggyServer;
   tool: string;
   args: Record<string, unknown>;
   ms: number;
   ok: boolean;
   error?: string;
-  source: "live" | "fixture" | "simulated" | "blocked";
+  source: "live" | "fixture" | "simulated" | "blocked" | "agent" | "pilot";
   fixtureMatch?: FixtureMatch;
+  /** one plain-English line for the rail */
+  summary?: string;
 }
 
 // ---------- trace (feeds the MCP trace panel) ----------
@@ -78,14 +83,15 @@ type TraceListener = (e: TraceEntry) => void;
 // Kept on globalThis: Next.js dev bundles each route separately, and the trace
 // panel must see calls made from every route.
 const g = globalThis as unknown as {
-  __hdTrace?: { entries: TraceEntry[]; nextId: number; listeners: Set<TraceListener> };
+  __hdTrace?: { entries: TraceEntry[]; nextId: number; listeners: Set<TraceListener>; epoch: number };
 };
-g.__hdTrace ??= { entries: [], nextId: 0, listeners: new Set() };
+g.__hdTrace ??= { entries: [], nextId: 0, listeners: new Set(), epoch: 1 };
+g.__hdTrace.epoch ??= 1;
 const trace = g.__hdTrace.entries;
 const listeners = g.__hdTrace.listeners;
 
-function pushTrace(e: Omit<TraceEntry, "id" | "at">): TraceEntry {
-  const entry: TraceEntry = { id: ++g.__hdTrace!.nextId, at: new Date().toISOString(), ...e };
+function pushTrace(e: Omit<TraceEntry, "id" | "at" | "kind"> & { kind?: TraceEntry["kind"] }): TraceEntry {
+  const entry: TraceEntry = { id: ++g.__hdTrace!.nextId, at: new Date().toISOString(), kind: "mcp", ...e };
   trace.push(entry);
   if (trace.length > 200) trace.shift();
   for (const l of listeners) l(entry);
@@ -95,7 +101,14 @@ function pushTrace(e: Omit<TraceEntry, "id" | "at">): TraceEntry {
 export const getTrace = () => [...trace];
 export const clearTrace = () => {
   trace.length = 0;
+  g.__hdTrace!.epoch++;
 };
+export const traceEpoch = () => g.__hdTrace!.epoch;
+
+/** Log a Drop Buddy decision or a Hostel Drop pilot step next to the MCP calls. */
+export function traceEvent(kind: "agent" | "pilot", title: string, summary: string, args: Record<string, unknown> = {}) {
+  return pushTrace({ kind, server: "food", tool: title, args, ms: 0, ok: true, source: kind, summary });
+}
 export function onTrace(l: TraceListener): () => void {
   listeners.add(l);
   return () => listeners.delete(l);
@@ -153,7 +166,17 @@ async function rpc(
     await refreshTokens(); // docs: on 401 refresh first, re-authorize only if that fails
     return rpc(server, method, params, { ...opts, allowAuthRetry: false });
   }
-  if (res.status === 401) throw new SwiggyAuthError("Swiggy rejected the token. Sign in again.");
+  if (res.status === 401) {
+    // keep Swiggy's own reason: "sign in again" isn't always the fix
+    let why = "";
+    try {
+      const j = JSON.parse(await res.text());
+      why = String(j?.error?.message ?? j?.error_description ?? j?.message ?? "");
+    } catch {
+      /* not JSON */
+    }
+    throw new SwiggyAuthError(`Swiggy rejected the token (401)${why ? `: ${why.slice(0, 200)}` : ". Sign in again."}`);
+  }
   if (res.status === 419) throw new SwiggyAuthError("Swiggy session revoked. Sign in again.");
   if (opts.notification || res.status === 202) return null;
 
@@ -269,7 +292,16 @@ export async function callTool(
 
   if (UNSAFE_TOOLS.has(tool) && !config.allowRealOrder) {
     const error = `${tool} is blocked in this prototype (dry run). Set ALLOW_REAL_ORDER=1 only for the one agreed real order.`;
-    pushTrace({ server, tool, args, ms: 0, ok: false, error, source: "blocked" });
+    pushTrace({
+      server,
+      tool,
+      args,
+      ms: 0,
+      ok: false,
+      error,
+      source: "blocked",
+      summary: `Not called: ${tool} is blocked, joining a Drop is a dry run`,
+    });
     return { ok: false, data: null, error, raw: null, ms: 0, source: "live" };
   }
 
@@ -279,7 +311,7 @@ export async function callTool(
     const raw = handleDemoCart(tool, args);
     const ms = Date.now() - started;
     const parsed = parseToolResult(raw);
-    pushTrace({ server, tool, args, ms, ok: parsed.ok, error: parsed.error, source: "simulated" });
+    pushTrace({ server, tool, args, ms, ok: parsed.ok, error: parsed.error, source: "simulated", summary: describeCall(tool, args, parsed) });
     return { ...parsed, raw, ms, source: "simulated" };
   }
 
@@ -292,7 +324,7 @@ export async function callTool(
       const error =
         `Demo mode: ${what} wasn't recorded. Run npm run record (or turn DEMO_MODE off) to get real Swiggy results.` +
         (known.length ? ` Recorded searches: ${known.join(", ")}.` : "");
-      pushTrace({ server, tool, args, ms, ok: false, error, source: "fixture" });
+      pushTrace({ server, tool, args, ms, ok: false, error, source: "fixture", summary: error });
       return { ok: false, data: null, error, raw: null, ms, source: "fixture" };
     }
     const parsed = parseToolResult(hit.file.result);
@@ -305,6 +337,7 @@ export async function callTool(
       error: parsed.error,
       source: "fixture",
       fixtureMatch: hit.match,
+      summary: describeCall(tool, args, parsed),
     });
     return { ...parsed, raw: hit.file.result, ms, source: "fixture", fixtureMatch: hit.match };
   }
@@ -320,12 +353,12 @@ export async function callTool(
     const ms = Date.now() - started;
     const parsed = parseToolResult(raw);
     if (config.recordFixtures && parsed.ok) saveFixture(server, tool, args, raw);
-    pushTrace({ server, tool, args, ms, ok: parsed.ok, error: parsed.error, source: "live" });
+    pushTrace({ server, tool, args, ms, ok: parsed.ok, error: parsed.error, source: "live", summary: describeCall(tool, args, parsed) });
     return { ...parsed, raw, ms, source: "live" };
   } catch (e) {
     const ms = Date.now() - started;
     const error = e instanceof Error ? e.message : String(e);
-    pushTrace({ server, tool, args, ms, ok: false, error, source: "live" });
+    pushTrace({ server, tool, args, ms, ok: false, error, source: "live", summary: error });
     if (e instanceof SwiggyAuthError) throw e; // UI shows "Sign in to Swiggy"
     return { ok: false, data: null, error, raw: null, ms, source: "live" };
   }
