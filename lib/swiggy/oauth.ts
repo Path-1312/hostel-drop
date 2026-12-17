@@ -162,6 +162,7 @@ export async function beginLogin(): Promise<string> {
   url.searchParams.set("code_challenge_method", "S256");
   url.searchParams.set("state", state);
   url.searchParams.set("scope", SCOPE);
+  if (config.oauthResource) url.searchParams.set("resource", config.oauthResource);
   return url.toString();
 }
 
@@ -172,6 +173,7 @@ async function postToken(body: Record<string, string>): Promise<StoredTokens> {
   const client = readJson<StoredClient>(CLIENT_FILE);
   if (!client) throw new SwiggyAuthError("No registered OAuth client. Sign in again.");
   const payload: Record<string, string> = { ...body, client_id: client.client_id };
+  if (config.oauthResource) payload.resource = config.oauthResource;
   if (client.client_secret) payload.client_secret = client.client_secret;
 
   const res = await fetch(meta.token_endpoint, {

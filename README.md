@@ -3,139 +3,161 @@
 Private prototype for the Swiggy case competition. **Do not publish without Swiggy approval**:
 run on localhost, or an unlisted, password-protected preview.
 
-## Build plan (compressed: today is 14 Dec, submission 22 Dec)
+## Build plan (submission 22 Dec, 23:59 IST)
 
-| Step | Date | What gets built | Done when |
+| Step | Date | What gets built | Status |
 |---|---|---|---|
-| **1 ✅** | 14 Dec | Next.js shell · Swiggy OAuth (PKCE + DCR) · MCP client · fixture recorder · fee / forecast / ops logic with tests | You sign in on /dev, see the Food tools, and `npm run record` fills `fixtures/` |
-| **2 ✅** | 14 Dec | S3 Drop Buddy (LLM + tool calling over Food MCP) + MCP trace panel | "spicy, under 150, for the 8:45 drop" → real options → real cart → coupon applied |
-| **3 ✅** | 14 Dec | S2 Home (Mess Pulse + fill meter) · S4 Checkout (alone vs Drop) · S5 Status + OTP · seeded slots | Full student journey clickable S2 → S5 |
-| **4 ✅** | 15 Dec | S6 Rider run sheet · S7 Ops dashboard · "Simulated for pilot" tags | S7 numbers match slide 4 |
-| 5 | 17–18 Dec | Demo mode polish · S1 onboarding (nice) · concept test with 15–20 students | Feedback logged |
-| 6 | 19–20 Dec | Fix tester issues · record + edit video | One clean run under 4 minutes |
-| — | 21–22 Dec | Buffer · submit PDF + unlisted video link | Submitted |
+| 1 | 14 Dec | Next.js shell · Swiggy OAuth (PKCE + DCR) · MCP client · fixture recorder · fee / forecast / ops logic with tests | ✅ |
+| 2 | 14 Dec | Drop Buddy (LLM + tool calling over Food MCP) + MCP trace | ✅ |
+| 3 | 14 Dec | Student journey · Mess Pulse · fill meter · checkout · status + OTP | ✅ |
+| 4 | 15 Dec | Rider run sheet · Ops dashboard | ✅ |
+| **5** | 17 Dec | **Rebuilt as a Swiggy-style app on a filming stage** (below) · student verification · restaurant menus · dev mock | ✅ |
+| 6 | 18–20 Dec | Sign in, `npm run record` at 8–9 pm, concept test, record + edit the video | to do |
+| — | 21–22 Dec | Buffer · submit PDF + unlisted video link | to do |
 
-## Step 1: run it
+## Run it
 
 Needs Node 20+ (22 recommended).
 
 ```bash
 npm install
 cp .env.example .env.local
-npm test            # 42 tests: logic, OAuth, MCP client, fixtures, Drop Buddy, slots, Mess Pulse, joining, runs, ops
-npm run dev         # http://localhost:3000  → S2 Home; setup page is /dev
+npm test            # 42 tests
+npm run dev         # http://localhost:3000
 ```
 
-On http://localhost:3000/dev:
+Three ways to drive it:
 
-1. **Connect Swiggy** → sign in with the team's Swiggy phone number + OTP. You come back to /dev.
-2. **tools/list** → should list ~20 Food tools.
-3. **get_addresses** → pick the Hostel B address. Save it in the Swiggy app first if it isn't there.
-4. **search_restaurants / search_menu** → real restaurants near the hostel. The green/red pill marks
-   which ones can make a 45-minute slot.
-5. Watch the **MCP trace** fill up: this becomes the judge-facing trace panel in Step 2.
-
-Then record fixtures for demo mode (read-only calls, nothing added to the cart):
-
-```bash
-npm run record                       # uses the account's default address
-npm run record -- --address <id>     # or pick the hostel address explicitly
-```
-
-This also writes `fixtures/audit-summary.json`: restaurants per query that deliver in ≤40 and
-≤45 min. Use it as a cross-check only: slide 1's app audit should still be done in the Swiggy app
-at 8–9 pm.
-
-To test with no network or login: set `DEMO_MODE=1` in `.env.local` and restart.
-
-## Step 4: S6 Rider run sheet + S7 Ops dashboard
-
-| Screen | URL | What it shows (all simulated for pilot) |
-|---|---|---|
-| S6 Rider run sheet | `/rider` (linked from S5) | your run: rider, 4 kitchen pickups, Hostel A then Hostel B, orders + bags per stop, OTP entry, earnings |
-| S7 Ops dashboard | `/ops` (Home → "Ops") | cost per order Rs 58 → Rs 27.75, trips saved, money passed to students, fill rate, forecast vs actual, Mess Pulse per hostel, slots table, slide-4 scale |
-
-**How runs are planned.** At cut-off the slot's orders are split into runs of ~4 (slide 4),
-never more than 5 (brief: 4–5 per rider). Each order goes to the run that doesn't yet visit its
-kitchen and still needs an order for its hostel, so a run picks up from several kitchens and drops
-at both hostels. Pickups happen 8:12–8:20, Hostel A at 8:43, Hostel B at 8:46. Simple and
-explainable on purpose: a real dispatch algorithm is out of scope (brief section 3).
-
-**Video beat (S5 → S6):** after joining, tap "⏩ Skip to next stage" twice on S5 → "See the run
-sheet". The run shows 4 pickups then Hostel A and Hostel B. Use "⏩ Skip to next stop" to reach
-Hostel A ("Simulate the other students' OTPs"), then Hostel B: type the OTP from S5 → "✓ You: 1
-bag handed over". S5 then says "Collected at 8:46 PM".
-
-**Run earnings** use the deck's cost assumptions: Rs 87 trip (Rs 58 × 1.5) + Rs 6 per drop = Rs 111
-for ~38 min (≈ Rs 178/hour) vs the same 4 orders as solo trips: Rs 232 for ~100 min (≈ Rs 139/hour).
-Labelled illustrative on screen.
-
-**S7 numbers:**
-- Cost / order = Rs 58 × 1.5 ÷ orders per run + Rs 6 (4 per run → Rs 27.75).
-- Trips saved = orders − runs, for slots past cut-off.
-- To students = (Rs 30 standard fee − the fee the drop ended on) × orders.
-- Forecast = Mess Pulse skip-the-mess orders × 40% (slide 4's share that moves to Drops);
-  actual = seeded classmates + you. Lunch has its own seeded mess menu and ratings; late night
-  uses tonight's dinner rating.
-- **Heads-up for the pitch:** a *full* drop (free delivery) passes Rs 30 of the Rs 30.25 saving
-  to students, so Swiggy keeps almost nothing on that slot. The Rs 15 tier is where the deck's
-  "half back to students" holds. S7 shows this honestly ("Swiggy keeps Rs X").
-
-## Step 3: the student journey (S2 → S3 → S4 → S5)
-
-| Screen | URL | What's real (Swiggy MCP) | What's simulated (tagged on screen) |
+| Mode | How | MCP rail tag | Film it? |
 |---|---|---|---|
-| S2 Home | `/` | 3 picks: `search_menu` + `search_restaurants` | mess menu, ratings, forecast, slots, fill meter, budget |
-| S3 Drop Buddy | `/buddy` | search, cart, coupons (Step 2) | slot state it reads |
-| S4 Checkout | `/checkout` | `get_food_cart`, `get_payment_options` (shown only), coupons | Drop fee, joining |
-| S5 Status | `/status` | the order is built from your real cart | timeline, rider, OTP |
+| **Live** | sign in on `/dev` (Connect Swiggy, phone + OTP), then `npm run dev` | `live` | ✅ best |
+| **Replay** | `DEMO_MODE=1` in `.env.local` after `npm run record` | `recorded` / `demo cart` | ✅ fallback if Swiggy is slow |
+| **Simulator** | `npm run sim` (no login, no network) | `simulated` | ✅ if live Swiggy MCP isn't available: rail and end card say it's a simulator |
+| **Dev mock** | `npm run dev:mock` | `dev mock` | ❌ same simulator, for UI work |
 
-### The demo clock (dark bar at the top)
+`npm run sim` starts a local simulator of Swiggy's documented Food MCP (`scripts/dev-swiggy.ts`:
+same OAuth, tool names, arguments and response shapes), signs in to it automatically, and keeps
+its tokens in `.data-dev/` so your real sign-in in `.data/` is untouched. Its restaurants, menus,
+prices and coupons are invented. The rail header and every row say "simulated", and the end card
+says the film was made on a simulator because production access was pending with Swiggy.
 
-Slots, classmates joining and the delivery timeline follow a **demo clock**, not the real time.
-It starts **paused at 7:30 PM**. **▶** plays it, **×15** sets the speed (×15 = one demo minute
-every 4 seconds), **+5m** skips ahead, **↺** (tap twice) resets everything to 7:30 PM, empties
-the Swiggy cart and clears the chats.
+**Live Swiggy MCP status (17 Dec):** sign-in works, but every tool call returns
+`401 Unauthorized: HAProxy headers required in production (X-TID, X-Token, X-User-Id)`.
+Swiggy's gateway accepts the token (`initialize` succeeds) but doesn't forward the user to the
+food server, so it has to be fixed on Swiggy's side (emailed builders@swiggy.in). One thing worth
+trying: set `SWIGGY_OAUTH_RESOURCE=1` in `.env.local`, restart, and **Reconnect Swiggy** on `/dev`.
+This sends the MCP spec's `resource` parameter at sign-in. If sign-in fails or `/dev` still says
+"MCP rejects token", remove the line and film with `npm run sim`.
 
-### The video beats are built into the seed data
+## The demo app (Step 5)
+
+Open http://localhost:3000 on a laptop. The phone sits in the middle; the **MCP rail** ("Under
+the hood") on the right shows every Swiggy MCP call in plain English, plus Drop Buddy's
+decisions (purple) and pilot logic (grey). Click a rail row to see its arguments. In a
+phone-width window it runs full screen without the frame.
+
+| Screen | URL | Real on Swiggy MCP | Simulated for the pilot |
+|---|---|---|---|
+| S0 Swiggy home | `/` | restaurants near the hostel (`search_restaurants`) | the Hostel Drop banner |
+| S1 Student verification | `/verify` | – | Student Rewards email + OTP (the code fills itself in), hostel choice (Aibaan and Beauki are live; the other 10 IITGN hostels say "Coming soon") |
+| S2 Hostel Drop home | `/drop` | "Ready for 8:45" picks (`search_menu` + delivery times), kitchens list, cart | slots, fill meter, Mess Pulse ratings + forecast |
+| S3 Restaurant menu | `/restaurant/[id]` | `get_restaurant_menu`; ADD → `update_food_cart` / `get_food_cart` | "Cooks to the Drop" badge |
+| S4 Drop Buddy | `/buddy` | `search_menu`, `search_restaurants`, cart, `fetch_food_coupons` → `apply_food_coupon` | – |
+| S5 Cart | `/cart` | real cart, coupons, `get_payment_options` (shown, not used) | Drop vs Instant, joining |
+| S6–S7 Tracking + hand-off | `/order/[id]` | the order is your real cart, then `flush_food_cart` | batching, rider, route, OTP, refund, rating |
+| Ops | `/ops` | – | Swiggy's view: KPIs, Drops table, cost per order, forecast vs actual, Mess Pulse, kitchen tickets, rider runs, scale |
+| Rider run sheet (old UI) | `/rider` | – | kept from Step 4 |
+
+**Stage keys** (nothing on screen gives them away):
+
+| Key | What it does |
+|---|---|
+| **P** | presenter panel: demo clock (play, ×15 / ×60, +5, +1), jump to a beat, send the Mess Pulse push, "Rider enters OTP", open Ops, reset |
+| **M** | show / hide the MCP rail |
+| **E** | end card: what's real on Swiggy MCP and what's simulated, including "`place_food_order` is never called" |
+| **Esc** | close panels |
+
+**Reset demo** (P, then tap it twice) puts the clock back to 7:30 PM, empties the Swiggy cart,
+clears chats and the rail, and locks Hostel Drop again so S1 can be filmed.
+
+Food photos where Swiggy sends no `imageUrl` come from Wikimedia Commons and are credited in
+`public/food/CREDITS.md`. The "Swiggy" wordmark is plain styled text, not Swiggy's logo.
+
+### Filming script (~3:30)
+
+Use a 1440×900 or larger window, browser full screen (F11), zoom 100%. Reset first.
+
+| Time | Beat | Do |
+|---|---|---|
+| 0:00 | Problem | slides (mess skip, ₹30–45 delivery, lonely late orders) |
+| 0:20 | Swiggy home | banner "Hostel Drop: real meals, ₹0–15 delivery" → **Unlock with Student Rewards** → Send code → Beauki → Start |
+| 0:50 | Mess Pulse | the push "Lauki sabzi at Beauki mess tonight?" lands (or P → Send mess push) → tap it → 8:45 Drop at 9/15, ₹15 → rate dinner **Meh** → an extra **9:30 PM Drop** opens; the rail shows the forecast |
+| 1:20 | Drop Buddy | "Something spicy under ₹150" → 3 dishes that make the slot → **ADD** → cart + coupon on the rail |
+| 2:00 | Cart | P → **7:50 near cut-off** → View cart → Drop (14/15, you'd make it FREE) vs Instant → **Join 8:45 PM Drop**. Rail: `place_food_order` not called |
+| 2:25 | Tracking | P → 8:00 cut-off (push: Drop is full, ₹15 back) → 8:21 (rider picked up from the kitchens) → 8:46 at Beauki (OTP) → **Rider enters OTP** → Enjoy your meal, rate |
+| 3:00 | Ops | P → Ops ↗: ₹58 → ₹28 per order, trips saved, forecast vs actual, kitchen tickets |
+| 3:20 | End card | **E** |
+
+Optional beat: S2 → Browse kitchens → a restaurant menu (`get_restaurant_menu`) → ADD.
+
+### Before filming (live or replay)
+
+1. In `.env.local`, add an LLM key and set `LLM_PROVIDER` (`anthropic`, `openai` or `gemini`).
+   With no key, Drop Buddy uses the offline planner, and the rail says so.
+2. `npm run dev` → `/dev` → **Connect Swiggy** with the team phone. Save the Beauki hostel
+   address in the Swiggy app first; set `HOSTEL_ADDRESS_ID` if it isn't the default.
+3. At 8–9 pm from the hostel address, run `npm run record` (see below).
+4. Run the concept test with 15–20 students on the laptop (localhost only).
+
+### Recording fixtures
+
+`npm run record` makes the same calls the app makes: restaurant searches, every Drop Buddy and
+"Ready for 8:45" dish search with delivery-time lookups, menus for up to 14 nearby restaurants
+plus the slot cluster, coupons and payment options. To record real coupon discounts it briefly
+puts one dish from 4 kitchens in the team cart, applies the suggested coupon, then empties the
+cart (`npm run record -- --no-cart` skips this). It never places an order. It also writes
+`fixtures/audit-summary.json`; the nearest kitchens in it become the classmates' kitchens on
+the seeded Drops (placeholders "City kitchen 1–3" until then).
+
+Demo mode never swaps in another search's results: anything not recorded says so.
+
+### The seeded evening
 
 | Clock | What you see |
 |---|---|
-| 7:30 PM | 8:45 drop at **9/15**, Rs 15, "6 more = FREE", closes 8:00. Hostel B rating **2.5** (4 ratings) |
-| rate dinner **2★** | average → **2.4**, forecast ~25 → **~26** (over 25), banner "8:45 PM Drop open, extra 9:30 PM Drop added" |
-| 7:50 PM | meter at **14/15** on S4; joining makes it **15** → delivery **FREE** for the whole drop |
-| 7:56 PM | 16th order joins |
-| 8:00 → 8:46 | batched 8:00 · cooking 8:05 · picked up 8:20 (4 kitchens) · Hostel A 8:43 · Hostel B 8:46 |
+| 7:30 PM | 8:45 Drop at **9/15**, ₹15, "6 more for FREE", closes 8:00. Beauki dinner rating **2.5** (4 ratings) |
+| rate dinner **Meh** | average → **2.4**, forecast **~26** (over 25) → extra 9:30 PM Drop |
+| 7:50 PM | meter at **14/15**; joining makes it **15** → delivery **FREE** for the whole Drop |
+| 8:00 → 8:46 | batched 8:00 · cooking 8:05 · picked up 8:20 · Aibaan 8:43 · Beauki 8:46 |
 
-Recording tip: chat with Drop Buddy with the clock paused, then **+5m** to 7:50 (or press ▶ at
-×15) before tapping **Review & join**. On S5, "⏩ Skip to next stage" walks the timeline.
+**How runs are planned.** At cut-off a slot's orders are split into runs of ~4, never more than 5.
+Each order goes to the run that doesn't yet visit its kitchen and still needs an order for its
+hostel, so a run picks up from several kitchens and drops at both hostels. Simple and
+explainable on purpose: a real dispatch algorithm is out of scope (brief section 3).
+
+**Ops numbers:**
+- Cost per order = ₹58 × 1.5 ÷ orders per run + ₹6 (4 per run → ₹27.75).
+- Trips saved = orders − runs, for slots past cut-off.
+- To students = (₹30 standard fee − the fee the Drop ended on) × orders.
+- Forecast = Mess Pulse skip-the-mess orders × 40% (slide 4's share that moves to Drops).
+- **Heads-up for the pitch:** a *full* Drop (free delivery) passes ₹30 of the ₹30.25 saving to
+  students, so Swiggy keeps almost nothing on that slot. The ₹15 tier is where the deck's
+  "half back to students" holds. Ops shows this honestly ("Swiggy keeps ₹X").
 
 ### Rules in the code
 
-- **Joining is a dry run** (brief section 5): S4 re-reads your real cart from Swiggy, saves it
+- **Joining is a dry run** (brief section 5): the cart screen re-reads your real cart from Swiggy, saves it
   on the Drop order with a 4-digit OTP, then empties the Swiggy cart (`flush_food_cart`).
   `place_food_order` is never called.
 - **Fee rule** (deck slide 2): you pay the fee shown when you join; as the drop fills, the fee
-  falls for everyone and S5 shows the refund.
+  falls for everyone and the tracking screen shows the refund.
 - **"Order alone" uses Swiggy's own numbers**: the real cart's delivery charge and `to_pay`.
-  If Swiggy shows no delivery fee, it says "~Rs 30–45 (estimated)".
+  If Swiggy shows no delivery fee, it says "₹30–45".
 - **No joining after cut-off**, and only once per drop.
 - **Mess Pulse** uses the brief's formula with the hostel's live average rating; the menu score
   (1.3 for lauki-dal) is seeded for now. The 9:30 slot opens only while the forecast is above 25.
 - Classmates' orders come from the 3 nearest real kitchens in `fixtures/audit-summary.json`
   (placeholders "City kitchen 1–3" until you run `npm run record`).
-
-### Re-record fixtures
-
-`npm run record` now runs the same dish search Drop Buddy uses (including the delivery-time
-lookups) for the S2 picks, the 3 filmed prompts and the offline planner's fallbacks, plus
-`get_payment_options`. Run it again on your machine before filming.
-
-**Demo mode never swaps in another search's results.** A search that wasn't recorded says
-so ("Demo mode: the search "pizza" wasn't recorded… Recorded searches: …") instead of showing
-dishes from some other search. Fixtures from the Step 1 recorder don't include the delivery-time
-lookups or the "biryani" search, so with those, Home picks and some chips will say "not
-recorded" until you run `npm run record` again.
 
 ## Step 2: Drop Buddy + MCP trace
 
@@ -144,23 +166,22 @@ Open http://localhost:3000/buddy (sign in on /dev first).
 1. Put one API key in `.env.local` and set `LLM_PROVIDER` to match (`anthropic`, `openai` or
    `gemini`). With no key it runs the **offline planner**, a rule-based stand-in that calls the
    same tools; the trace panel says "model: offline planner" so the video stays honest.
-2. Tap one of the three suggestion chips (the brief's filmed prompts: "spicy, under 150, for
-   the 8:45 drop", "something light and veg, under 120", "biryani for me and my roommate
-   under 300") or type your own.
+2. Tap one of the three suggestions ("Something spicy under ₹150", "Light and veg, under ₹120",
+   "Biryani for me and my roommate, ₹300 total") or type your own.
 3. Drop Buddy searches real dishes (`search_menu`), checks which restaurants can make the 8:45
    slot (`search_restaurants` delivery time ≤ 45 min), and shows up to 3 cards.
 4. **Add to drop** puts the dish in your **real Swiggy cart** (`update_food_cart`, then
    `get_food_cart`) and tries coupons (`fetch_food_coupons` → `apply_food_coupon`). A coupon
    only shows as a saving when the cart shows a discount above ₹0.
-5. The **MCP trace** (side panel on a laptop screen, "Show MCP trace" button on a phone) lists
-   every Swiggy call with its arguments and time. Purple lines are Drop Buddy's decisions;
-   blue are the real Swiggy MCP tools they triggered. Tap a row to expand the arguments.
-6. Type **"start over"** to empty the Swiggy cart after each run (it's your real cart).
+5. The **MCP rail** lists every Swiggy call with a one-line summary, its time and arguments.
+   Purple rows are Drop Buddy's decisions; orange rows are the Swiggy MCP tools they triggered.
+6. Type **"start over"** (or use Reset demo) to empty the Swiggy cart after each run: it's your
+   real cart. The new-chat button only clears the conversation.
 
 ### Recording for demo mode
 
-With `RECORD_FIXTURES=1`, do one full live run of each filmed prompt, adding a dish each
-time so a real coupon result is recorded. Then switch to `DEMO_MODE=1`: searches replay
+`npm run record` covers the filmed prompts and records real coupon results (see above).
+Then switch to `DEMO_MODE=1`: searches replay
 from fixtures, and the cart runs locally (marked "demo cart" / "sim cart") using only recorded
 dishes, prices and the recorded coupon discount. Nothing is made up; anything not recorded
 fails with a clear message.
@@ -177,8 +198,8 @@ lib/llm/openai.ts      OpenAI-compatible chat completions: GPT, Gemini, Groq, Op
 lib/llm/offline.ts     rule-based planner for no-key / no-network runs
 lib/swiggy/normalize.ts  Swiggy payload → dish / cart / coupon shapes
 lib/swiggy/demoCart.ts   demo-mode cart built from recorded menus
-lib/slots.ts           seeded Hostel B slots (9 orders in the 8:45 drop → ₹15, 6 more = free)
-app/buddy/page.tsx     S3 screen; components/TracePanel.tsx, components/FeeMeter.tsx
+lib/store.ts           seeded slots (9 orders in the 8:45 Drop → ₹15, 6 more = free), pushes, profile
+app/(phone)/*          the phone screens; components/stage/* is the stage, rail, presenter, end card
 ```
 
 Safety rules in code, not just the prompt: options must be slot-eligible, in stock, in

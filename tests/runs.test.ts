@@ -50,7 +50,7 @@ test("video beat: your run = 4 kitchen pickups, then Hostel A, then Hostel B", (
   setTime(T(20, 21));
   const mine = buildRuns("dinner-2045").find((r) => r.hasMine)!;
   const kinds = mine.stops.map((s) => (s.kind === "pickup" ? "P" : s.name));
-  assert.deepEqual(kinds, ["P", "P", "P", "P", "Hostel A", "Hostel B"]);
+  assert.deepEqual(kinds, ["P", "P", "P", "P", "Aibaan", "Beauki"]);
   assert.deepEqual(mine.stops.filter((s) => s.kind === "drop").map((s) => s.atLabel), ["8:43 PM", "8:46 PM"]);
   assert.ok(mine.stops.filter((s) => s.kind === "pickup").every((s) => s.done));
 });
@@ -59,7 +59,7 @@ test("OTP: only at the right stop, only once arrived, then the student sees it h
   const me = videoEvening();
   setTime(T(20, 30));
   const run = buildRuns("dinner-2045").find((r) => r.hasMine)!;
-  assert.match((verifyOtp(run.id, "B", me.otp) as any).reason, /Not at Hostel B yet/);
+  assert.match((verifyOtp(run.id, "B", me.otp) as any).reason, /Not at Beauki yet/);
   setTime(T(20, 46));
   assert.equal(verifyOtp(run.id, "B", "0000").ok, false);
   assert.equal(verifyOtp(run.id, "A", me.otp).ok, false, "your order isn't dropped at Hostel A");
@@ -70,7 +70,7 @@ test("OTP: only at the right stop, only once arrived, then the student sees it h
   // other students at the stop: simulated, and the stop completes
   const r = simulateOthers(run.id, "B");
   assert.equal(r.handedOver, 1);
-  assert.ok(buildRuns("dinner-2045").find((x) => x.id === run.id)!.stops.find((s) => s.name === "Hostel B")!.done);
+  assert.ok(buildRuns("dinner-2045").find((x) => x.id === run.id)!.stops.find((s) => s.name === "Beauki")!.done);
   assert.ok(getOrder(me.id));
 });
 

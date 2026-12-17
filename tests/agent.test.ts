@@ -83,7 +83,7 @@ test("offline: add -> real update_food_cart -> coupon only counted when discount
   assert.equal(r.cart.couponCode, "FEAST");
   assert.equal(r.cart.couponDiscount, 20);
   assert.equal(r.cart.deliveryCharge, 38);
-  assert.match(r.texts.at(-1), /FEAST saved Rs 20/);
+  assert.match(r.texts.at(-1), /FEAST saved ₹20/);
 });
 
 test("offline: other restaurant asks before replacing the cart, then replaces on yes", async () => {
@@ -122,8 +122,8 @@ test("Claude adapter: tool_use / tool_result loop end to end", async () => {
   const reqs = llm.requests.filter((q) => q.path === "/v1/messages");
   assert.equal(reqs[0].headers["x-api-key"], "test-key");
   assert.ok(reqs[0].body.tools.find((t: any) => t.name === "find_dishes").input_schema);
-  assert.match(reqs[0].body.system, /8:45 PM for Hostel A & Hostel B/);
-  assert.match(reqs[0].body.system, /students in Hostel B/);
+  assert.match(reqs[0].body.system, /8:45 PM for Aibaan & Beauki/);
+  assert.match(reqs[0].body.system, /students in Beauki/);
   const withResult = reqs.find((q) => Array.isArray(q.body.messages.at(-1).content));
   const block = withResult.body.messages.at(-1).content[0];
   assert.equal(block.type, "tool_result");

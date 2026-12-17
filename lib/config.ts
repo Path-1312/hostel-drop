@@ -17,6 +17,16 @@ export const config = {
   get recordFixtures() {
     return process.env.RECORD_FIXTURES === "1";
   },
+  /** Swiggy MCP is the local simulator (npm run sim): labelled "simulated" on the rail and end card. */
+  get swiggySim() {
+    return process.env.SWIGGY_SIM === "1";
+  },
+  /** RFC 8707 resource indicator sent at sign-in, if set ("1" = https://mcp.swiggy.com). Off by default. */
+  get oauthResource() {
+    const v = process.env.SWIGGY_OAUTH_RESOURCE;
+    if (!v || v === "0") return null;
+    return v === "1" ? "https://mcp.swiggy.com" : v;
+  },
   get allowRealOrder() {
     return process.env.ALLOW_REAL_ORDER === "1";
   },

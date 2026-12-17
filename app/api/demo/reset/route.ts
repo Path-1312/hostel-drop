@@ -7,6 +7,7 @@ import { clearPicks } from "@/lib/picks";
 import { resetDemoCart } from "@/lib/swiggy/demoCart";
 import { callTool, clearTrace } from "@/lib/swiggy/mcp";
 import { hostelAddressId } from "@/lib/swiggy/address";
+import { clearRestaurantCache } from "@/lib/restaurants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export async function POST() {
   dropAllSessions();
   clearPicks();
   resetDemoCart();
+  clearRestaurantCache(); // so the rail shows the restaurant calls again on a fresh take
   let cartCleared = true;
   if (!config.demoMode) {
     // the Swiggy cart is real on the team account: empty it too

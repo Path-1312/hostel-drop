@@ -1,6 +1,8 @@
 /**
  * Records real Swiggy Food MCP responses into fixtures/ for DEMO_MODE.
- * Read-only calls only: nothing is added to the cart and no order is placed.
+ * No order is ever placed. To record real coupon discounts it briefly puts one dish from a few
+ * Drop kitchens in the team cart, applies the suggested coupons, then empties the cart again
+ * (skip with --no-cart).
  *
  *   1. npm run dev, open http://localhost:3000/dev, Connect Swiggy (phone + OTP)
  *   2. npm run record                      (uses the account's default address)
@@ -17,8 +19,7 @@ process.env.RECORD_FIXTURES = "1";
 process.env.ALLOW_REAL_ORDER = "0";
 
 
-// Restaurant searches (cuisines / meal types for the Drop Menu)
-const RESTAURANT_QUERIES = ["thali", "biryani", "north indian", "south indian", "healthy", "rolls"];
+// Restaurant searches come from lib/restaurants.ts (RESTAURANT_QUERIES), the same ones S0/S2 run.
 // Dish searches used by the three tested Drop Buddy prompts and the S2 suggestions
 // Covers the S2 picks, the 3 filmed prompts and the offline planner's retry words.
 const DISH_QUERIES = [
@@ -51,6 +52,9 @@ function log(ok: boolean, label: string, extra = "") {
 async function main() {
   const { listTools, callTool } = await import("../lib/swiggy/mcp");
   const { searchSlotDishes } = await import("../lib/agent/dishes");
+  const { RESTAURANT_QUERIES, nearbyRestaurants, restaurantMenu } = await import("../lib/restaurants");
+  const { slotPicks } = await import("../lib/picks");
+  const { allSlots } = await import("../lib/store");
   const { config } = await import("../lib/config");
   console.log(`Recording from ${config.mcpBase}/food into ${config.fixturesDir}\n`);
 
@@ -105,17 +109,57 @@ async function main() {
     await sleep(400);
   }
 
+  // "Ready for 8:45" picks on S2, for every Drop slot (same calls the app makes)
+  for (const slot of allSlots()) {
+    const r = await slotPicks(slot.id);
+    log(!r.error, `slot picks ${slot.id}`, r.error ?? `${r.picks.length} picks`);
+  }
+
   // Slot cluster: closest restaurants that can make the slot (brief section 6)
   const top = [...cluster.values()]
     .sort((a, b) => (a.deliveryTimeMinutes ?? 99) - (b.deliveryTimeMinutes ?? 99))
     .slice(0, 5);
-  for (const rest of top) {
-    const m = await callTool("get_restaurant_menu", { restaurantId: rest.id, addressId });
-    log(m.ok, `get_restaurant_menu ${rest.name}`, m.error ?? `${m.data?.categories?.length ?? 0} categories`);
+
+  // Menus (S3) and coupons for every restaurant a student can open: the list on S0/S2,
+  // the slot cluster, and the kitchens behind Drop Buddy / pick dishes.
+  const near = await nearbyRestaurants(addressId);
+  log(!near.error, "restaurants near the hostel", near.error ?? `${near.restaurants.length} restaurants`);
+  const menuIds = new Map<string, string>();
+  for (const r of near.restaurants.slice(0, 14)) menuIds.set(r.id, r.name);
+  for (const r of top) if (r.id) menuIds.set(r.id, r.name);
+  for (const [id, name] of menuIds) {
+    const m = await restaurantMenu(addressId, id);
+    log(!m.error, `get_restaurant_menu ${name}`, m.error ?? `${m.menu?.sections.length ?? 0} sections, ${m.menu?.sections.reduce((a, x) => a + x.dishes.length, 0) ?? 0} dishes`);
     await sleep(400);
-    const c = await callTool("fetch_food_coupons", { restaurantId: rest.id, addressId });
-    log(c.ok, `fetch_food_coupons ${rest.name}`, c.error ?? `${c.data?.summary?.total_coupons ?? 0} coupons`);
+    const c = await callTool("fetch_food_coupons", { restaurantId: id, addressId });
+    log(c.ok, `fetch_food_coupons ${name}`, c.error ?? `${c.data?.summary?.total_coupons ?? 0} coupons`);
     await sleep(400);
+  }
+
+  // Real coupon results, so Drop Buddy's coupon step also works in DEMO_MODE
+  if (!process.argv.includes("--no-cart")) {
+    const { applyBestCoupon, readCart } = await import("../lib/agent/coupons");
+    for (const [id, name] of [...menuIds].slice(0, 4)) {
+      const m = await restaurantMenu(addressId, id);
+      const dish = m.menu?.sections.flatMap((x) => x.dishes).find((d) => d.inStock && !d.needsCustomisation);
+      if (!dish) continue;
+      const u = await callTool("update_food_cart", {
+        restaurantId: id,
+        restaurantName: name,
+        addressId,
+        cartItems: [{ menu_item_id: dish.menuItemId, quantity: 1 }],
+      });
+      if (!u.ok) {
+        log(false, `cart with ${dish.name} (${name})`, u.error);
+        continue;
+      }
+      const cartNow = await readCart(addressId);
+      const c = cartNow ? await applyBestCoupon(addressId, cartNow) : { applied: null, reason: "no cart" };
+      log(true, `coupons on ${name}`, "discount" in c ? `${c.applied} → −₹${c.discount}` : c.reason);
+      await sleep(400);
+    }
+    const f = await callTool("flush_food_cart", { addressId });
+    log(f.ok, "flush_food_cart", f.error ?? "team cart emptied again");
   }
 
   const cart = await callTool("get_food_cart", { addressId });
